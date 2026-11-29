@@ -62,7 +62,10 @@ these functions show reads slot 0 (msg08@257 sets its own).
 
 WIDTHS: menu labels wider than their text box. A text box (0x1406a64a0: x, y, w, h, font)
 breaks a line, letter by letter, where the next letter would pass w (layout loop
-0x1406948ec), so these showed their last letters on a second line:
+0x1406948ec). An ASCII text of 1-24 bytes never gets there: the names.py set-text hook
+widens the box to the text first, so it runs past w into whatever is to its right. The
+status panel, Fast Travel and Age labels below had free space there (the boxes are wider
+now all the same); Release, the role names and the castle parts did not:
   - Status panels (layout tables 0x1425c75a0, 0x1425c7960, 0x1425c7da0, 0x1425c8140): the
     label boxes are 102 px (font 30) and "War Funds" (ui 104) needs 108, "Large Ship" (83)
     113. The value boxes start 138 px (or 170) to the right, so all 60 label boxes of
@@ -80,6 +83,30 @@ breaks a line, letter by letter, where the next letter would pass w (layout loop
   - Role selector between two arrows (0x1403e28c0, box 120 px): "Fierce General" (153 px)
     and "Administrator" (143). The arrows leave no room, so its printf call (0x140693ea0)
     now gets a width limit of the box width: the routine shrinks text that is wider.
+  - Castle siege rows (0x140287be0, layout 0x1425dd360: row x 810, w 612): commander name
+    at +0x14, castle part at +0x138, an arrow icon at +0x1a8, castle part at +0x1f3, row
+    end at +612. The parts (ui 1562-1567, 1576, getter 0x140280320) had 112 px before the
+    icon and 113 px before the row end at font 34; English needs up to 155 ("Second Ward",
+    Japanese 102). The name column needs its 272 px and the window ends 52 px past the row,
+    so both part names now draw at font 24 (up to 109 px), 5 px lower to stay centred.
+  - Money "%6d kan %3d mon" (0x1406eaef0, font 30) at x 543, with the 112 px dial at 752:
+    4 digits of kan (214 px) reached the dial, 6 digits (228) ran 19 px into it. The box
+    moves 24 px left (layout 0x1425bd330 x 528 -> 504); the date box before it ends at 416.
+  - Character sheet (0x140379dc0, 0x1403dcce0): "Wife's Nature" (141 px at font 30) in the
+    left label column (x 487) ran 3 px into its value at 625. The column's 11 labels move
+    6 px left, still 15 px inside their row bars (x 466).
+  - Base info panel (0x14046fc30, values by 0x14046c1c7): "Backed Daimyo" (179 px, label x
+    583) ran 21 px into the backing house's name at 741. Both value columns move 24 px
+    right (741 -> 765, 1155 -> 1179); a 204 px value slot then ends 2 px inside its bar.
+  - Card detail scenario rows (0x140463290): year at +0x28, scenario name at +0xa5, holder
+    at +0x140. "Rising Dragon" (167 px) had 155. The name now starts at +0x95 (the year,
+    60 px, ends at +0x64); the holder column stays at +0x140.
+  - Goods list (0x14048ad60): "Processed Goods" (213 px) at x 1048 ran 6 px past its frame
+    (right edge 1255). The goods column moves 10 px left (1425bf020-50 x 1048 -> 1038).
+  - Two headers centred in a 102 px rect within a 132 px frame: Land Route / Sea Route
+    (0x14047d280 and 0x14047c760, 139 / 125 px) and the card detail category (0x140463290, Techniques
+    141 px). Centring stops at offset 0 for text wider than the rect, so these started at
+    the rect's left edge and ran 4 to 22 px past the frame (HEADERS).
 SHRINK: that routine (0x140693ea0) shrank too-wide text by the byte count: font half =
 limit / bytes, as if every byte were half a cell, so English came out at about half the
 size it needed. It now scales the font by limit / measured width (the same result for
@@ -532,7 +559,39 @@ WIDTH_PATCHES = [
     (0x1404D7F56, '81 ef a0 00 00 00', 'sub edi, 0x91'),
     (0x1404D7F91, '8d 57 92', 'lea edx, [rdi - 0x5f]'),
     (0x1404D7FFC, '8d 97 60 ff ff ff', 'lea edx, [rdi - 0x91]'),
-]
+    # Castle siege rows: both castle part names (font 5 -> 3), y + 3 -> + 8 (centred on the
+    # 34 px row); edi is reloaded for every row at 0x140287C9A
+    (0x140287D75, '83 c7 03', 'add edi, 8'),
+    (0x140287DB7, 'c7 44 24 20 05 00 00 00', 'mov dword ptr [rsp + 0x20], 3'),
+    (0x140287E00, 'c7 44 24 20 05 00 00 00', 'mov dword ptr [rsp + 0x20], 3'),
+    # Money "%6d kan %3d mon" (layout 0x1425bd330, read only by 0x1406eaef0): x 528 -> 504
+    (0x140116A3A, 'ba 10 02 00 00', 'mov edx, 504'),
+    # Character sheet, left column labels (table 0x1425b8a50 rows 25 + 3k): x 487 -> 481
+] + [(a, 'ba e7 01 00 00', 'mov edx, 481') for a in (
+    0x140108BD0, 0x140108C3B, 0x140108CA4, 0x140108D0D, 0x140108D76, 0x140108DE5,
+    0x140108E46, 0x140108EAF, 0x140108F1A, 0x140108F85, 0x140108FF0)] + [
+    # ...where the compiler took y from the same register (y = x + d), d + 6 keeps y
+    (0x140108C55, '44 8d 42 a9', 'lea r8d, [rdx - 0x51]'),
+    (0x140108CBE, '44 8d 42 d3', 'lea r8d, [rdx - 0x27]'),
+    (0x140108D27, '44 8d 42 fd', 'lea r8d, [rdx + 3]'),
+    (0x140108D90, '44 8d 42 27', 'lea r8d, [rdx + 0x2d]'),
+    (0x140108DF7, '44 8d 42 51', 'lea r8d, [rdx + 0x57]'),
+    # y 610 = 0x1e1 + 0x81 does not fit a disp8: push/pop frees the room for mov r8d, 610
+    (0x140108E53, '41 b9 78 00 00 00 48 8d 0d a0 fe 4a 02 44 8d 42 7b',
+     'push 0x78\npop r9\nlea rcx, [rip + 0x24afea2]\nmov r8d, 610'),
+    # Base info value columns (0x1425bfbc0 + 0x20k): x 741 -> 765 and 1155 -> 1179
+] + [(a, 'ba e5 02 00 00', 'mov edx, 765') for a in (
+    0x14011DCF4, 0x14011DD3C, 0x14011DD84, 0x14011DDCC, 0x14011DE14)] + [
+    (0x14011DD9E, '44 8d 42 ae', 'lea r8d, [rdx - 0x6a]'),     # y = x + d: d - 24 keeps y
+    (0x14011DDE6, '44 8d 42 e8', 'lea r8d, [rdx - 0x30]'),
+    (0x14011DE2E, '44 8d 42 22', 'lea r8d, [rdx + 0xa]'),
+] + [(a, 'ba 83 04 00 00', 'mov edx, 1179') for a in (
+    0x14011DE64, 0x14011DEA6, 0x14011DEF0, 0x14011DF3A, 0x14011DF84)] + [
+    # Card detail scenario rows (0x140463290): name x +0xa5 -> +0x95, next column stays +0x140
+    (0x1404641B0, '41 8d b6 a5 00 00 00', 'lea esi, [r14 + 0x95]'),
+    (0x14046425C, '8d be 9b 00 00 00', 'lea edi, [rsi + 0xab]'),
+    # Goods list column (0x1425bf020 + 0x10k): x 1048 -> 1038
+] + [(a, 'ba 18 04 00 00', 'mov edx, 1038') for a in (0x14011BC2F, 0x14011BC54, 0x14011BC79, 0x14011BC9E)]
 # Role selector: the printf call's width limit [rsp+0x20] (was 0) = box width (r8d = w / 2)
 ROLE_MAXW = (0x1403E2929, '48 89 44 24 20')
 ROLE_MAXW_STUB = """
@@ -570,6 +629,28 @@ jmp 0x140694173
 ALIGN = [(0x1406B5860, '48 8b ce e8 8c e0 95 ff 8b 4b 08 0f af c7'),
          (0x1406B587B, '48 8b ce e8 71 e0 95 ff 8b 4b 08 0f af c7')]
 
+# Header labels centred in a 102 px rect inside a 132 px frame (rect = frame x + 15): the
+# English is wider than the rect, so centring stops at offset 0 and the text starts at the
+# rect's left edge and runs past the frame. The stub widens the rect to the frame, centres
+# at font 30 (4) and moves it 2 px down to stay centred on the line.
+HEADER_STUB = """
+sub dword ptr [r8], 15
+add dword ptr [r8 + 8], 30
+add dword ptr [r8 + 4], 2
+mov dword ptr [rsp + 0x28], 4
+mov dword ptr [rsp + 0x38], 1
+jmp 0x1400259f5
+"""
+HEADERS = [
+    # Land Route / Sea Route (0x14047d280): x = 1237 + (102 - 17 * bytes) / 2, at least 1237
+    (0x14047D5CE, 'c7 44 24 20 05 00 00 00 e8 1a 84 ba ff', ''),
+    # card detail category header (0x140463290): People / Titles / Sights / Battles / Techniques
+    (0x140463680, 'c7 44 24 20 05 00 00 00 89 44 24 50 e8 64 23 bc ff', 'mov dword ptr [rsp + 0x50], eax\n'),
+    # the same header on the other route screen (0x14047c760)
+    (0x14047CAD3, 'c7 44 24 20 05 00 00 00 89 7d f8 44 89 7d fc e8 0e 8f ba ff',
+     'mov dword ptr [rbp - 8], edi\nmov dword ptr [rbp - 4], r15d\n'),
+]
+
 def widths(seg, ks):
     n = 0
     for f, size, count in LABEL_W_FUNCS:
@@ -586,6 +667,9 @@ def widths(seg, ks):
     _patch(seg, ks, SHRINK_AT, SHRINK_OLD, SHRINK_ASM)
     for at, old in ALIGN:
         _patch(seg, ks, at, old, 'mov eax, dword ptr [rsp + 0x80]\nmov ecx, dword ptr [rbx + 8]')
+    hs = _stub(seg, ks, HEADER_STUB)
+    for at, old, pre in HEADERS:
+        _patch(seg, ks, at, old, pre + 'call 0x%x' % hs)
     return n
 
 def _stub(seg, ks, src):
@@ -642,4 +726,4 @@ def apply(seg):
     count(seg, ks)
     order_unit(seg, ks)
     widths(seg, ks)
-    return 11 + len(COLWIDTH) + len(WIDTH_PATCHES) + 3 + len(ALIGN)
+    return 11 + len(COLWIDTH) + len(WIDTH_PATCHES) + 3 + len(ALIGN) + len(HEADERS)
