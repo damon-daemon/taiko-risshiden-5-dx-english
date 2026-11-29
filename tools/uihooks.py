@@ -134,6 +134,22 @@ the Assign Workers names (17-byte slots, WORKER_NAME) and the Guild Contest rows
 stack buffers, the first one below the stack cookie, GUILD_FMT) now use a slot of the
 name ring buffer. ("%8d cannons", 16 bytes into another cookie-guarded buffer, is fixed
 in tl/ui.txt: see ui.NO_WIDTH.)
+SAVE_HEADER: the save summary (0x6c-byte header written by 0x140444c30, shown only by the
+save list's detail panel 0x140442220) has the house at +0x38 (12 bytes), the place at
++0x44 (16) and the battle site at +0x54 (24; when set, the panel shows it under "In Battle"
+instead of the place under "Location"). English houses reach 17 bytes with the zero
+("Tosa-Minato navy") and places 24 ("Yoshida-Koriyama Castle"): the house overwrote the
+start of the place and a long place ran into the battle field. The writer now puts the
+place in the 24-byte field at +0x54, and the battle site over it when there is one;
++0x52 = 1 marks this layout and +0x53 = 1 a battle. The house stays at +0x38 and may run
+into the old place field, which marked headers no longer use (up to +0x51). For marked
+headers the panel takes the location from +0x54 and "In Battle" from +0x53; headers without
+the mark (older saves) are read as before. The location copy stops at 23 characters, so it
+can never run past the header (the longest name has 23). The panel squeezes a text wider
+than its row (0x140663950); at its font (14, half-width 8) every place fits the 154 px
+location row (the widest is 147 px), but the house row (x 99, 100 px, set up by 0x14009cd10)
+was 3-4 px short for Tosa-Minato navy and Kashiwazaki navy. It is 120 px now; the next
+item on that line starts at x 223 (SAVE_HOUSE_W).
 ALIGN: labels placed by 0x1406b57f0 in a rect, centred or right-aligned, were positioned
 by byte count times half the cell (15 or 17 px), so English sat left of centre or short
 of the right edge. They now use the width the routine already measured.
@@ -776,6 +792,74 @@ WARD_MAXW_STUB = """
 mov qword ptr [rsp + 0x28], 136
 ret
 """
+# SAVE_HEADER (see the docstring). Writer 0x140444c30 (rsi = header): the place goes to +0x54
+# (was strcpy to +0x44), the battle site's tail-jump strcpy to +0x54 also sets +0x53, and the
+# "no battle" path no longer clears +0x54. Panel 0x140442220 (rbx = panel, [rbx+0x50] =
+# header): the "In Battle" label test (je taken = "Location") and the location pointer (rcx).
+SAVE_LOC_MAX = 23
+SAVE_PLACE = (0x140444D72, '48 8d 4e 44 e8 18 06 bd ff')
+SAVE_BATTLE = (0x140444DE8, 'e9 a6 05 bd ff')
+SAVE_NO_BATTLE = (0x140444DF2, 'c6 46 54 00')
+PANEL_BATTLE = (0x1404425A8, '48 8b 43 50 40 38 68 54')
+PANEL_LOC = (0x1404425EE, '48 8b 43 50 b9 54 00 00 00 80 78 54 00 49 0f 44 cf 48 03 c8')
+SAVE_HOUSE_W = (0x14009CDFA, '44 8d 4a 01', 'lea r9d, [rdx + 0x15]')     # house row width 100 -> 120 (x = edx = 99)
+SAVE_COPY_STUB = """
+mov rax, rcx
+xor r8d, r8d
+cp_loop:
+cmp r8d, {max}
+jae cp_end
+mov r9b, byte ptr [rdx + r8]
+test r9b, r9b
+je cp_end
+mov byte ptr [rcx + r8], r9b
+inc r8d
+jmp cp_loop
+cp_end:
+mov byte ptr [rcx + r8], 0
+ret
+"""
+SAVE_PLACE_STUB = """
+mov byte ptr [rcx - 0x10], 0
+mov word ptr [rcx - 2], 1
+jmp {copy}
+"""
+SAVE_BATTLE_STUB = """
+mov byte ptr [rcx - 1], 1
+jmp {copy}
+"""
+PANEL_BATTLE_STUB = """
+mov rax, qword ptr [rbx + 0x50]
+cmp byte ptr [rax + 0x52], 1
+jne pb_old
+cmp byte ptr [rax + 0x53], 0
+ret
+pb_old:
+cmp byte ptr [rax + 0x54], 0
+ret
+"""
+PANEL_LOC_STUB = """
+mov rax, qword ptr [rbx + 0x50]
+lea rcx, [rax + 0x54]
+cmp byte ptr [rax + 0x52], 1
+je pl_done
+cmp byte ptr [rax + 0x54], 0
+jne pl_done
+lea rcx, [rax + 0x44]
+pl_done:
+ret
+"""
+
+def save_header(seg, ks):
+    cp = _stub(seg, ks, SAVE_COPY_STUB.format(max=SAVE_LOC_MAX))
+    _patch(seg, ks, SAVE_PLACE[0], SAVE_PLACE[1],
+           'lea rcx, [rsi + 0x54]\ncall 0x%x' % _stub(seg, ks, SAVE_PLACE_STUB.format(copy=cp)))
+    _patch(seg, ks, SAVE_BATTLE[0], SAVE_BATTLE[1], 'jmp 0x%x' % _stub(seg, ks, SAVE_BATTLE_STUB.format(copy=cp)))
+    _patch(seg, ks, SAVE_NO_BATTLE[0], SAVE_NO_BATTLE[1], 'nop')
+    _patch(seg, ks, PANEL_BATTLE[0], PANEL_BATTLE[1], 'call 0x%x' % _stub(seg, ks, PANEL_BATTLE_STUB))
+    _patch(seg, ks, PANEL_LOC[0], PANEL_LOC[1], 'call 0x%x' % _stub(seg, ks, PANEL_LOC_STUB))
+    _patch(seg, ks, *SAVE_HOUSE_W)
+    return 6
 # ALIGN: in 0x1406b57f0 (right / centre): strlen(text) * half cell -> measured width
 ALIGN = [(0x1406B5860, '48 8b ce e8 8c e0 95 ff 8b 4b 08 0f af c7'),
          (0x1406B587B, '48 8b ce e8 71 e0 95 ff 8b 4b 08 0f af c7')]
@@ -894,6 +978,7 @@ def apply(seg):
     count(seg, ks)
     order_unit(seg, ks)
     widths(seg, ks)
-    return (11 + len(COLWIDTH) + len(WIDTH_PATCHES) + 3 + len(ALIGN) + len(HEADERS)
+    save_header(seg, ks)
+    return (6 + 11 + len(COLWIDTH) + len(WIDTH_PATCHES) + 3 + len(ALIGN) + len(HEADERS)
             + len(BATTLE_BOX) + 1 + 1 + len(FIT_PRINTF_SITES) + 2
             + 1 + len(GUILD_FMT) + len(GUILD_TEXT))
