@@ -31,6 +31,14 @@ FMT = re.compile(rb'%[-+ #0]*\d*(?:\.\d+)?[a-zA-Z]')
 LIMITS = {3158: (15, 'battle title buffer: under 16 bytes (uihooks BATTLE_TITLE)'),
           3181: (15, 'battle title buffer: under 16 bytes (uihooks BATTLE_TITLE)')}
 
+# English that drops a conversion's field width (the Japanese pads to it). 3714 is
+# formatted into a 16-byte stack buffer right below the stack cookie by the status panel
+# 0x1405ae560 (sites 0x1405aefc8, 0x1405af9ea) and then printed right-aligned (align 2),
+# so the padding does not show: "%8d cannons" was 16 bytes and its terminating zero
+# overwrote the cookie, which closes the game when the panel is built. "%d cannons" is
+# at most 15 bytes for a count under 10,000,000.
+NO_WIDTH = {3714}
+
 # Kept Japanese on purpose: 506 "：" (the save/load screen crashes with ":", the code
 # apparently searches other text for this exact separator).
 KEEP = {506}
@@ -94,7 +102,10 @@ def errors(exe, tl):
         except ValueError as e:
             errs.append('ui %d: %s' % (i, e))
             continue
-        if unpadded(fmts(b)) != unpadded(fmts(jps[i])):
+        jf = fmts(jps[i])
+        if i in NO_WIDTH:
+            jf = [re.sub(rb'^(%[-+ #0]*)\d+', rb'\1', f) for f in jf]
+        if unpadded(fmts(b)) != unpadded(jf):
             errs.append('ui %d %r: conversions %s, Japanese has %s'
                         % (i, en, fmts(b), fmts(jps[i])))
         if i in LIMITS and len(b) > LIMITS[i][0]:

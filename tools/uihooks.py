@@ -107,10 +107,33 @@ now all the same); Release, the role names and the castle parts did not:
     (0x14047d280 and 0x14047c760, 139 / 125 px) and the card detail category (0x140463290, Techniques
     141 px). Centring stops at offset 0 for text wider than the rect, so these started at
     the rect's left edge and ran 4 to 22 px past the frame (HEADERS).
+  - Battle command buttons (0x14024fca0 builds 13, 0x14024e470 labels them): a 104 x 44
+    button with its label box at (22, 7), 60 px wide: Defend / Techniques / Flee / Move
+    (ui 294, 245, 295, 1788). "Techniques" (122 px at font 30) ran 40 px past the button.
+    The box now covers the button (x 0, w 104) and the label is printed centred on it with
+    a width limit of 100 (0x140693ea0), so only Techniques shrinks (BATTLE_LABEL).
+  - Gambling chips (constructor 0x14050c1a0, boxes built by 0x14050f6e0): five boxes of
+    102 px at font 34, at x 526 + 185 per player and 265 for the player, each after a
+    44 px chip icon, the next icon 141 px further on. "9999 chips" is 132 px (Japanese
+    9999枚 94). The boxes are 136 px now and their 8 printf calls get the box width as a
+    limit (FIT_PRINTF), so nothing reaches the next icon, even with 5 digits.
+  - Travel list name column (0x14064a5db, column 0 of 262 or 292 px, label at +10): a
+    person's full name, or "%s's Home" with it, up to 339 px ("Hatakeyama Yoshitsuna's
+    Home"); 568 of the 1,304 names were wider than the column. The label is printed with
+    the column width - 14 as its limit (HOME_TEXT).
+  - Siege orders ward name (0x140267c20, printed at (48, 251), designed 136 px wide,
+    layout 0x1425dce00): Second Ward 155, Fourth Ward 147. The print gets that 136 as its
+    limit (WARD_MAXW).
 SHRINK: that routine (0x140693ea0) shrank too-wide text by the byte count: font half =
 limit / bytes, as if every byte were half a cell, so English came out at about half the
 size it needed. It now scales the font by limit / measured width (the same result for
-Japanese, whose width is the character count times the font size).
+Japanese, whose width is the character count times the font size), and moves the text
+down by half the size it lost, so it stays centred on its line.
+BUFFERS: English that no longer fits a fixed buffer the game copies or formats it into:
+the Assign Workers names (17-byte slots, WORKER_NAME) and the Guild Contest rows (32-byte
+stack buffers, the first one below the stack cookie, GUILD_FMT) now use a slot of the
+name ring buffer. ("%8d cannons", 16 bytes into another cookie-guarded buffer, is fixed
+in tl/ui.txt: see ui.NO_WIDTH.)
 ALIGN: labels placed by 0x1406b57f0 in a rect, centred or right-aligned, were positioned
 by byte count times half the cell (15 or 17 px), so English sat left of centre or short
 of the right edge. They now use the width the routine already measured.
@@ -601,12 +624,13 @@ mov qword ptr [rsp + 0x28], rax
 xor eax, eax
 ret
 """
-# SHRINK: in 0x140693ea0, edi = measured width > ebp = limit, rsi = text box; the old
-# byte-count block runs to 0x140694173 with edi = the new width
+# SHRINK: in 0x140693ea0, edi = measured width > ebp = limit, rsi = text box, r13d = y
+# (stored to [rsi + 0x2a] at 0x1406941ae); the old byte-count block runs to 0x140694173
+# with edi = the new width
 SHRINK_AT = 0x1406940A3
 SHRINK_OLD = ('48 8d 4c 24 40 e8 47 f8 97 ff 80 7c 24 40 00 48 8d 5c 24 40 44 8b f0 40 b7 01 74 5b 90'
               ' e8 a7 7e 99 ff 84 c0 74 10 0f b6 13 8d 4a 5f 80 f9 58 76')
-SHRINK_ASM = """
+SHRINK_STUB = """
 movzx ebx, byte ptr [rsi + 0x2c]
 mov eax, ebx
 imul eax, ebp
@@ -620,11 +644,137 @@ mov byte ptr [rsi + 0x2c], al
 mov ecx, eax
 shr ecx, 1
 mov byte ptr [rsi + 0x2d], cl
+mov ecx, ebx
+sub ecx, eax
+shr ecx, 1
+add r13d, ecx
 imul eax, edi
 xor edx, edx
 div ebx
 mov edi, eax
 jmp 0x140694173
+"""
+# The aligned printf 0x140029dd4 (-> 0x140693ea0): (box, flags, x, y, [rsp+0x20] width
+# limit, [rsp+0x28] colour, [rsp+0x30] align 0 left / 1 centre on x / 2 right, [rsp+0x38]
+# format, arguments from [rsp+0x40]). It clears the box and puts the cursor at (x, y), as
+# tb_set does at (0, 0), and sets the colour word [box+0x10], which the stubs pass on.
+FMT_S = """
+fmt_s:
+.byte 0x25, 0x73, 0
+"""
+# Battle command buttons: label box x 22 -> 0 and w 60 -> 104 (the button) in 0x14024fca0;
+# the label (tb_set at 0x14024e524: rcx box, r8 text) is printed centred at 52, limit 100
+BATTLE_BOX = [(0x14024FDE0, '44 8b 0d f1 ac 38 02', 'mov r9d, 104'),
+              (0x14024FDEE, '8b 15 dc ac 38 02', 'xor edx, edx')]
+BATTLE_LABEL = (0x14024E524, 'e8 63 cb db ff')
+BATTLE_LABEL_STUB = """
+sub rsp, 0x58
+mov qword ptr [rsp + 0x40], r8
+lea rax, [rip + fmt_s]
+mov qword ptr [rsp + 0x38], rax
+mov dword ptr [rsp + 0x30], 1
+movzx eax, word ptr [rcx + 0x10]
+mov qword ptr [rsp + 0x28], rax
+mov qword ptr [rsp + 0x20], 100
+mov r8d, 52
+xor r9d, r9d
+xor edx, edx
+call 0x140029dd4
+add rsp, 0x58
+ret
+""" + FMT_S
+# Gambling chips: box width [obj+0x228] 0x66 -> 136 in the constructor (read only by
+# 0x14050f6e0), and the 8 tb_printf calls on these boxes (+0x358 + 8k) go through
+# FIT_PRINTF_STUB: the same call with the box width [box+0x24] as the limit
+CHIPS_W = (0x14050C7A8, 'c7 83 28 02 00 00 66 00 00 00', 'mov dword ptr [rbx + 0x228], 136')
+FIT_PRINTF_SITES = [(0x14050CD9B, 'e8 98 b4 af ff'), (0x14050D0CF, 'e8 64 b1 af ff'),
+                    (0x14050D7FE, 'e8 35 aa af ff'), (0x14050E147, 'e8 ec a0 af ff'),
+                    (0x140510EE0, 'e8 53 73 af ff'), (0x140511170, 'e8 c3 70 af ff'),
+                    (0x140513FA7, 'e8 8c 42 af ff'), (0x1405156D4, 'e8 5f 2b af ff')]
+FIT_PRINTF_STUB = """
+sub rsp, 0x68
+mov rax, qword ptr [rsp + 0x98]
+mov qword ptr [rsp + 0x50], rax
+mov rax, qword ptr [rsp + 0x90]
+mov qword ptr [rsp + 0x48], rax
+mov qword ptr [rsp + 0x40], r9
+mov qword ptr [rsp + 0x38], r8
+mov dword ptr [rsp + 0x30], 0
+movzx eax, word ptr [rcx + 0x10]
+mov qword ptr [rsp + 0x28], rax
+movzx eax, word ptr [rcx + 0x24]
+mov qword ptr [rsp + 0x20], rax
+xor r8d, r8d
+xor r9d, r9d
+call 0x140029dd4
+add rsp, 0x68
+ret
+"""
+# Travel list name column: tb_set(box rdi, 0, text r14, 0) at 0x14064a73c; rsi = the list,
+# whose method +0x20 (0x14025a070) gives a column's width
+HOME_TEXT = (0x14064A73C, 'e8 4b 09 9c ff')
+HOME_TEXT_STUB = """
+push rdi
+push r12
+sub rsp, 0x58
+mov rdi, rcx
+mov r12, r8
+mov rax, qword ptr [rsi]
+xor edx, edx
+mov rcx, rsi
+call qword ptr [rax + 0x20]
+sub eax, 14
+mov qword ptr [rsp + 0x20], rax
+movzx eax, word ptr [rdi + 0x10]
+mov qword ptr [rsp + 0x28], rax
+mov dword ptr [rsp + 0x30], 0
+lea rax, [rip + fmt_s]
+mov qword ptr [rsp + 0x38], rax
+mov qword ptr [rsp + 0x40], r12
+xor r9d, r9d
+xor r8d, r8d
+xor edx, edx
+mov rcx, rdi
+call 0x140029dd4
+add rsp, 0x58
+pop r12
+pop rdi
+ret
+""" + FMT_S
+# Assign Workers panel (0x140525970): the person's full name (English, up to 22 bytes with
+# its zero) was strcpy'd into a 17-byte slot (+0x50 + 17 * i) only to be passed on as the
+# label text (r12 -> [rsp+0x28] of 0x140007c7f, which copies it at once). The fourth
+# slot's overflow reached the widget pointers at +0x98. The full-name getter returns its
+# text in a 256-byte slot of the name ring buffer, so the label now takes it from there.
+WORKER_NAME = (0x140525A74, 'e8 1a f9 ae ff')
+WORKER_NAME_STUB = """
+mov r12, rdx
+mov rax, rdx
+ret
+"""
+# Guild Contest rows (0x140524310): "%s(%s)" (town with its suffix, power name: up to 39
+# bytes in English) was formatted into 32-byte stack buffers, the first one right below the
+# stack cookie (rbp+0x30, cookie at rbp+0x50). It now goes to a ring slot (ring_printf
+# 0x140022a3e) kept in rdi, which these two stretches do not use, and the tb_printf after
+# it takes the text from rdi.
+GUILD_FMT = [0x140524983, 0x140524BDB]
+GUILD_FMT_OLD = {0x140524983: 'e8 6d 06 b0 ff', 0x140524BDB: 'e8 15 04 b0 ff'}
+GUILD_TEXT = [(0x1405249CB, '4c 8d 45 30'), (0x140524C26, '4c 8d 45 10')]
+GUILD_FMT_STUB = """
+here:
+sub rsp, 0x28
+lea rcx, [rip + here]
+add rcx, {ring_rel}
+call 0x140022a3e
+mov rdi, rax
+add rsp, 0x28
+ret
+"""
+# Siege orders ward name: the aligned printf at 0x140267ca4 gets limit 136 (was r14 = 0)
+WARD_MAXW = (0x140267C9C, '4c 89 74 24 20')
+WARD_MAXW_STUB = """
+mov qword ptr [rsp + 0x28], 136
+ret
 """
 # ALIGN: in 0x1406b57f0 (right / centre): strlen(text) * half cell -> measured width
 ALIGN = [(0x1406B5860, '48 8b ce e8 8c e0 95 ff 8b 4b 08 0f af c7'),
@@ -665,12 +815,29 @@ def widths(seg, ks):
     for at, old, src in WIDTH_PATCHES:
         _patch(seg, ks, at, old, src)
     _patch(seg, ks, ROLE_MAXW[0], ROLE_MAXW[1], 'call 0x%x' % _stub(seg, ks, ROLE_MAXW_STUB))
-    _patch(seg, ks, SHRINK_AT, SHRINK_OLD, SHRINK_ASM)
+    _patch(seg, ks, SHRINK_AT, SHRINK_OLD, 'jmp 0x%x' % _stub(seg, ks, SHRINK_STUB))
     for at, old in ALIGN:
         _patch(seg, ks, at, old, 'mov eax, dword ptr [rsp + 0x80]\nmov ecx, dword ptr [rbx + 8]')
     hs = _stub(seg, ks, HEADER_STUB)
     for at, old, pre in HEADERS:
         _patch(seg, ks, at, old, pre + 'call 0x%x' % hs)
+    for at, old, src in BATTLE_BOX + [CHIPS_W]:
+        _patch(seg, ks, at, old, src)
+    _patch(seg, ks, BATTLE_LABEL[0], BATTLE_LABEL[1], 'call 0x%x' % _stub(seg, ks, BATTLE_LABEL_STUB))
+    fp = _stub(seg, ks, FIT_PRINTF_STUB)
+    for at, old in FIT_PRINTF_SITES:
+        _patch(seg, ks, at, old, 'call 0x%x' % fp)
+    _patch(seg, ks, HOME_TEXT[0], HOME_TEXT[1], 'call 0x%x' % _stub(seg, ks, HOME_TEXT_STUB))
+    _patch(seg, ks, WARD_MAXW[0], WARD_MAXW[1], 'call 0x%x' % _stub(seg, ks, WARD_MAXW_STUB))
+    _patch(seg, ks, WORKER_NAME[0], WORKER_NAME[1], 'call 0x%x' % _stub(seg, ks, WORKER_NAME_STUB))
+    import names
+    va = seg.add(b'', align=16, share=False)
+    gs = _stub(seg, ks, GUILD_FMT_STUB.format(ring_rel=names.RING - va))
+    assert gs == va
+    for at in GUILD_FMT:
+        _patch(seg, ks, at, GUILD_FMT_OLD[at], 'call 0x%x' % gs)
+    for at, old in GUILD_TEXT:
+        _patch(seg, ks, at, old, 'mov r8, rdi')
     return n
 
 def _stub(seg, ks, src):
@@ -727,4 +894,6 @@ def apply(seg):
     count(seg, ks)
     order_unit(seg, ks)
     widths(seg, ks)
-    return 11 + len(COLWIDTH) + len(WIDTH_PATCHES) + 3 + len(ALIGN) + len(HEADERS)
+    return (11 + len(COLWIDTH) + len(WIDTH_PATCHES) + 3 + len(ALIGN) + len(HEADERS)
+            + len(BATTLE_BOX) + 1 + 1 + len(FIT_PRINTF_SITES) + 2
+            + 1 + len(GUILD_FMT) + len(GUILD_TEXT))

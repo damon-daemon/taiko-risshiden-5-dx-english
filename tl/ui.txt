@@ -2903,7 +2903,7 @@
 3711	%8d men
 3712	%8d horses
 3713	%8d guns
-3714	%8d cannons
+3714	%d cannons
 3715	%6d ships
 3716	Capital
 3717	Mission Results
