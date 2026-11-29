@@ -591,7 +591,8 @@ WIDTH_PATCHES = [
     (0x1404641B0, '41 8d b6 a5 00 00 00', 'lea esi, [r14 + 0x95]'),
     (0x14046425C, '8d be 9b 00 00 00', 'lea edi, [rsi + 0xab]'),
     # Goods list column (0x1425bf020 + 0x10k): x 1048 -> 1038
-] + [(a, 'ba 18 04 00 00', 'mov edx, 1038') for a in (0x14011BC2F, 0x14011BC54, 0x14011BC79, 0x14011BC9E)]
+] + [(a, 'ba 18 04 00 00', 'mov edx, 1038') for a in (0x14011BC2F, 0x14011BC54, 0x14011BC79, 0x14011BC9E,
+                                                 0x14011BCC3, 0x14011BD0D)]
 # Role selector: the printf call's width limit [rsp+0x20] (was 0) = box width (r8d = w / 2)
 ROLE_MAXW = (0x1403E2929, '48 89 44 24 20')
 ROLE_MAXW_STUB = """
