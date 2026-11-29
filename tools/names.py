@@ -306,6 +306,12 @@ SITES = [
     # msg person field {EC} (the house a person serves: "I am {02}{01}g of {02}{01}{EC}"):
     # name = house-name getter 0x1403A4A10 (thunk 0x140024BDB), then strcpy
     (0x1404197C8, 'e80eb4c0ffe9b7f6ffff', 'call 0x140024bdb\nmov rcx, rax\ncall en_str', 0x140418E89),
+    # event text: the shared tail of the event escape expander 0x1402D67F7 that copies a
+    # looked-up string (rax) into the output (32 escape types jump here). \A (clan id ->
+    # power object, name = [vtbl+0x38], e.g. "\A406's last castle") printed the Japanese
+    # house name (GitHub issue #4: 尼子/毛利); other name escapes come through here too.
+    (0x1402D7437, '488bd0488bce', 'test rax, rax\njz ev_tail_null\nmov rcx, rax\ncall en_str\n'
+     'ev_tail_null:\nmov rdx, rax\nmov rcx, rsi', 0x1402D743D),
 ]
 # Text-object set-text core 0x140694510 (obj, flags, text, r9b; ~200 callers, display
 # only), hooked at entry (set_text):
