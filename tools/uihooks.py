@@ -59,6 +59,34 @@ name in text slot 0 ({02}yd, ui 143 "Guns" / 1225 "Cannon") and the unit label i
 string here, or ui 68), and the English prints {02}od{01}C{FF}{01}, the count word that
 shows slot 0 when the count is 1 and slot 1 otherwise (tl.PLURALS). No other message
 these functions show reads slot 0 (msg08@257 sets its own).
+
+WIDTHS: menu labels wider than their text box. A text box (0x1406a64a0: x, y, w, h, font)
+breaks a line, letter by letter, where the next letter would pass w (layout loop
+0x1406948ec), so these showed their last letters on a second line:
+  - Status panels (layout tables 0x1425c75a0, 0x1425c7960, 0x1425c7da0, 0x1425c8140): the
+    label boxes are 102 px (font 30) and "War Funds" (ui 104) needs 108, "Large Ship" (83)
+    113. The value boxes start 138 px (or 170) to the right, so all 60 label boxes of
+    these tables are now 136 px: every mov r9d, 102 of their four start-up functions.
+  - Fast Travel (ui 3768, 124 px), map option checkboxes (0x1404b0bb0, 0x1406e5750): box
+    120 -> 150 px at the same x 82 (the next checkbox is at x 234).
+  - Age (ui 1318 "Age %2d", 85 px) on the person header (0x1403edec0): box 68 -> 100 px,
+    both the layout entry (0x1425cb648) and the rect the other language branch uses;
+    nothing else is on that row before x 584.
+  - Button guide Turn L / Turn R / Release / Speed Up (0x1404d76c0): "Release" (ui 3652,
+    83 px) had a 60 px box before the next icon. The row is laid out right to left from
+    one x: the Release box is now 90 px and starts 30 px further left, the Release icon
+    moved 30 px left and the Turn R icon and box 15 px (about 25 px between one label and
+    the next icon instead of 40). The Turn L pair stays, at the left end of the bar.
+  - Role selector between two arrows (0x1403e28c0, box 120 px): "Fierce General" (153 px)
+    and "Administrator" (143). The arrows leave no room, so its printf call (0x140693ea0)
+    now gets a width limit of the box width: the routine shrinks text that is wider.
+SHRINK: that routine (0x140693ea0) shrank too-wide text by the byte count: font half =
+limit / bytes, as if every byte were half a cell, so English came out at about half the
+size it needed. It now scales the font by limit / measured width (the same result for
+Japanese, whose width is the character count times the font size).
+ALIGN: labels placed by 0x1406b57f0 in a rect, centred or right-aligned, were positioned
+by byte count times half the cell (15 or 17 px), so English sat left of centre or short
+of the right edge. They now use the width the routine already measured.
 """
 import os, sys
 
@@ -484,6 +512,82 @@ def battle_title(seg, ks):
            % _stub(seg, ks, BT_LEN_STUB.format(advance='0x%x' % names.ADVANCE)))
     _patch(seg, ks, BT_TEXT[0], BT_TEXT[1], 'mov r8, qword ptr [rbp + 0x1f]')
 
+# WIDTHS: (function, size, number of mov r9d, 102 in it); each sets a label box width
+LABEL_W_FUNCS = [(0x1401384A0, 0x891, 14), (0x140138F60, 0x9B3, 18), (0x140139B80, 0x84D, 16),
+                 (0x14013A5E0, 0x721, 12)]
+LABEL_W = 136
+WIDTH_PATCHES = [
+    # Fast Travel: w 120 -> 150, x = w - 0x26 stays 82
+    (0x1404B1554, '41 b9 78 00 00 00 45 8b c6 41 8d 51 da', 'mov r9d, 150\nmov r8d, r14d\nlea edx, [r9 - 0x44]'),
+    (0x1406E5CEB, '41 b9 78 00 00 00 45 8b c4 41 8d 51 da', 'mov r9d, 150\nmov r8d, r12d\nlea edx, [r9 - 0x44]'),
+    # Age: w = 193 - 0x7d (68) -> 100; the other branch 0xbf - 0x7b -> 100
+    (0x1400F396B, '44 8d 4a 83', 'lea r9d, [rdx - 0x5d]'),
+    (0x1403EE231, '44 8d 4a 85', 'lea r9d, [rdx - 0x5b]'),
+    # Button guide, edi = x of the next icon to the left (X = right end of the bar):
+    # Release box X-330 w 60 -> X-360 w 90; Release icon X-380 -> X-410; Turn R box
+    # X-490 -> X-505; Turn R icon X-540 -> X-555; Turn L box X-650 and icon X-700 stay
+    (0x1404D7E43, '41 b9 3c 00 00 00 44 8b c6 8d 57 b0', 'mov r9d, 90\nmov r8d, esi\nlea edx, [rdi - 0x6e]'),
+    (0x1404D7EB5, '81 ef 82 00 00 00', 'sub edi, 0xa0'),
+    (0x1404D7EED, '8d 57 92', 'lea edx, [rdi - 0x5f]'),
+    (0x1404D7F56, '81 ef a0 00 00 00', 'sub edi, 0x91'),
+    (0x1404D7F91, '8d 57 92', 'lea edx, [rdi - 0x5f]'),
+    (0x1404D7FFC, '8d 97 60 ff ff ff', 'lea edx, [rdi - 0x91]'),
+]
+# Role selector: the printf call's width limit [rsp+0x20] (was 0) = box width (r8d = w / 2)
+ROLE_MAXW = (0x1403E2929, '48 89 44 24 20')
+ROLE_MAXW_STUB = """
+lea eax, [r8 + r8]
+mov qword ptr [rsp + 0x28], rax
+xor eax, eax
+ret
+"""
+# SHRINK: in 0x140693ea0, edi = measured width > ebp = limit, rsi = text box; the old
+# byte-count block runs to 0x140694173 with edi = the new width
+SHRINK_AT = 0x1406940A3
+SHRINK_OLD = ('48 8d 4c 24 40 e8 47 f8 97 ff 80 7c 24 40 00 48 8d 5c 24 40 44 8b f0 40 b7 01 74 5b 90'
+              ' e8 a7 7e 99 ff 84 c0 74 10 0f b6 13 8d 4a 5f 80 f9 58 76')
+SHRINK_ASM = """
+movzx ebx, byte ptr [rsi + 0x2c]
+mov eax, ebx
+imul eax, ebp
+xor edx, edx
+div edi
+cmp eax, 2
+jae big
+mov eax, 2
+big:
+mov byte ptr [rsi + 0x2c], al
+mov ecx, eax
+shr ecx, 1
+mov byte ptr [rsi + 0x2d], cl
+imul eax, edi
+xor edx, edx
+div ebx
+mov edi, eax
+jmp 0x140694173
+"""
+# ALIGN: in 0x1406b57f0 (right / centre): strlen(text) * half cell -> measured width
+ALIGN = [(0x1406B5860, '48 8b ce e8 8c e0 95 ff 8b 4b 08 0f af c7'),
+         (0x1406B587B, '48 8b ce e8 71 e0 95 ff 8b 4b 08 0f af c7')]
+
+def widths(seg, ks):
+    n = 0
+    for f, size, count in LABEL_W_FUNCS:
+        o = seg.va2off(f)
+        old, new = bytes.fromhex('41 b9 66 00 00 00'), bytes.fromhex('41 b9') + LABEL_W.to_bytes(4, 'little')
+        hits = [i for i in range(size - 5) if bytes(seg.exe[o + i:o + i + 6]) == old]
+        assert len(hits) == count, (hex(f), len(hits))
+        for i in hits:
+            seg.exe[o + i:o + i + 6] = new
+        n += len(hits)
+    for at, old, src in WIDTH_PATCHES:
+        _patch(seg, ks, at, old, src)
+    _patch(seg, ks, ROLE_MAXW[0], ROLE_MAXW[1], 'call 0x%x' % _stub(seg, ks, ROLE_MAXW_STUB))
+    _patch(seg, ks, SHRINK_AT, SHRINK_OLD, SHRINK_ASM)
+    for at, old in ALIGN:
+        _patch(seg, ks, at, old, 'mov eax, dword ptr [rsp + 0x80]\nmov ecx, dword ptr [rbx + 8]')
+    return n
+
 def _stub(seg, ks, src):
     va = seg.add(b'', align=16, share=False)
     assert seg.add(bytes(ks.asm(src, va)[0]), share=False) == va
@@ -537,4 +641,5 @@ def apply(seg):
     battle_title(seg, ks)
     count(seg, ks)
     order_unit(seg, ks)
-    return 11 + len(COLWIDTH)
+    widths(seg, ks)
+    return 11 + len(COLWIDTH) + len(WIDTH_PATCHES) + 3 + len(ALIGN)

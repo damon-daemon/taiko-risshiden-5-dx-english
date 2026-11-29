@@ -1511,7 +1511,7 @@
 1554	Stress scheming
 1555	Stress battle
 1556	Say nothing after all
-1557	Out of the question
+1557	Hopeless
 1558	Not enough
 1559	Ordinary
 1560	Well done
