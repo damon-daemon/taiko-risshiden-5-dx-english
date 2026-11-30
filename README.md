@@ -130,7 +130,6 @@ adds the apply / restore scripts and a README.txt. No game data is packaged.
   and scenarios other than the first. Reports with a screenshot are welcome.
 - Many message boxes keep the Japanese line breaks, so a long English line sometimes
   leaves a short last line on a page of its own.
-- A few event lines still print a count of 1 with a plural ("1 years").
 - The title art and the screenshots inside the mini-game previews stay as they are.
 - Name entry works as in the Japanese game. Letters typed on a keyboard come out
   full-width, so names hold only a few of them (4 for each part of a person's name).
