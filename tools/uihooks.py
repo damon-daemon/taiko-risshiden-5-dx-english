@@ -124,6 +124,12 @@ now all the same); Release, the role names and the castle parts did not:
   - Siege orders ward name (0x140267c20, printed at (48, 251), designed 136 px wide,
     layout 0x1425dce00): Second Ward 155, Fourth Ward 147. The print gets that 136 as its
     limit (WARD_MAXW).
+  - Strings read from tables (traced by hand, 138 of them): four places did not fit.
+    The council countdown panel's value box (End of council ran 7 px off the screen) moves
+    16 px left; the ninja band info panel's value column (Backed Daimyo ran 11 px into
+    it) moves 20 px right; the map base tooltip is 16 px wider (Direct after the longest
+    holder names); a Merchant House's "%s Diplomacy" list gives Relation 22 px of
+    Go-between's width (Backed Daimyo ran 26 px past it). See WIDTH_PATCHES, DIPLO_COLS.
 SHRINK: that routine (0x140693ea0) shrank too-wide text by the byte count: font half =
 limit / bytes, as if every byte were half a cell, so English came out at about half the
 size it needed. It now scales the font by limit / measured width (the same result for
@@ -583,6 +589,23 @@ LABEL_W_FUNCS = [(0x1401384A0, 0x891, 14), (0x140138F60, 0x9B3, 18), (0x140139B8
                  (0x14013A5E0, 0x721, 12)]
 LABEL_W = 136
 WIDTH_PATCHES = [
+    # Council countdown panel (built by 0x1406dba50, drawn by 0x1406db370; 320 px at screen x
+    # 1600, its right edge the screen's): the value box x = layout 0x1425bbe40 entry 3 x - 1600
+    # + 8 = 175, w 150. "End of council" (ui 1949, 152 px at font 30) ended at 327, 7 px off
+    # the screen. x - 8 = 159: it ends at 311; "Council day" 123 px, "Days: 120" 106 px.
+    (0x1406DBB2B, '8d 41 08', 'lea eax, [rcx - 8]'),
+    # Power info panel 0x1404728c0, ninja band: "Backed Daimyo" (ui 1246, 160 px at font 30,
+    # label at row plate 0x1425c0140 x + 0x3c = 775) ran 11 px into its value at x 924. The
+    # band's five value rects (0x1425c01f0 + 0x20 * k, set at start-up by 0x14011ecb0, read
+    # only by the panel) move from x 924 to 944: a 9 px gap, the 408 px boxes still end
+    # inside the 1371 row plate.
+] + [(a, 'ba 9c 03 00 00', 'mov edx, 944') for a in (
+    0x14011EF23, 0x14011EF6B, 0x14011EFA5, 0x14011EFED, 0x14011F035)] + [
+    # Map base tooltip (0x1404a8e40, balloon 0x1406dc770): row 2 is the holder's full name at
+    # x 36 and, right-aligned to w - 36, Lord / Resident / Direct (ui 577 / 578 / 1238) at
+    # font 24. "Direct" left 203 px: Hatakeyama Yoshitsugu (205) and Yoshitsuna (204) touched
+    # it as holders of a castle they do not live in. Balloon w 328 -> 344: 219 px.
+    (0x1404A91F1, '41 b9 48 01 00 00', 'mov r9d, 344'),
     # Fast Travel: w 120 -> 150, x = w - 0x26 stays 82
     (0x1404B1554, '41 b9 78 00 00 00 45 8b c6 41 8d 51 da', 'mov r9d, 150\nmov r8d, r14d\nlea edx, [r9 - 0x44]'),
     (0x1406E5CEB, '41 b9 78 00 00 00 45 8b c4 41 8d 51 da', 'mov r9d, 150\nmov r8d, r12d\nlea edx, [r9 - 0x44]'),
@@ -703,6 +726,13 @@ ret
 # 0x14050f6e0), and the 8 tb_printf calls on these boxes (+0x358 + 8k) go through
 # FIT_PRINTF_STUB: the same call with the box width [box+0x24] as the limit
 CHIPS_W = (0x14050C7A8, 'c7 83 28 02 00 00 66 00 00 00', 'mov dword ptr [rbx + 0x228], 136')
+# "%s Diplomacy" list of a Merchant House (constructor 0x14063d880, column table 0x1410686a0
+# picked by 0x14063f720; 0x20-byte entries with the width at +0x10, static data read only
+# by 0x140641140): Name 264, Feeling 226, Relation 144, Go-between 291. "Backed Daimyo"
+# (ui 207, 160 px at font 30, cell drawer 0x14063c3d0, text at cell x + 10) ran 26 px past
+# Relation, into the go-between name. Relation 166, Go-between 269: the total stays 925 (the
+# list's width check 0x1406bede4), the widest person name (258 px + 10) still fits.
+DIPLO_COLS = [(0x1410686F0, 144, 166), (0x141068710, 291, 269)]
 FIT_PRINTF_SITES = [(0x14050CD9B, 'e8 98 b4 af ff'), (0x14050D0CF, 'e8 64 b1 af ff'),
                     (0x14050D7FE, 'e8 35 aa af ff'), (0x14050E147, 'e8 ec a0 af ff'),
                     (0x140510EE0, 'e8 53 73 af ff'), (0x140511170, 'e8 c3 70 af ff'),
@@ -905,6 +935,10 @@ def widths(seg, ks):
     hs = _stub(seg, ks, HEADER_STUB)
     for at, old, pre in HEADERS:
         _patch(seg, ks, at, old, pre + 'call 0x%x' % hs)
+    for at, old, new in DIPLO_COLS:
+        o = seg.va2off(at)
+        assert int.from_bytes(seg.exe[o:o + 4], 'little') == old, hex(at)
+        seg.exe[o:o + 4] = new.to_bytes(4, 'little')
     for at, old, src in BATTLE_BOX + [CHIPS_W]:
         _patch(seg, ks, at, old, src)
     _patch(seg, ks, BATTLE_LABEL[0], BATTLE_LABEL[1], 'call 0x%x' % _stub(seg, ks, BATTLE_LABEL_STUB))
@@ -981,4 +1015,4 @@ def apply(seg):
     save_header(seg, ks)
     return (6 + 11 + len(COLWIDTH) + len(WIDTH_PATCHES) + 3 + len(ALIGN) + len(HEADERS)
             + len(BATTLE_BOX) + 1 + 1 + len(FIT_PRINTF_SITES) + 2
-            + 1 + len(GUILD_FMT) + len(GUILD_TEXT))
+            + 1 + len(GUILD_FMT) + len(GUILD_TEXT) + len(DIPLO_COLS))

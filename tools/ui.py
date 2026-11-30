@@ -30,6 +30,12 @@ FMT = re.compile(rb'%[-+ #0]*\d*(?:\.\d+)?[a-zA-Z]')
 # DX: temporary speaker name parts went to a 9-byte record field.
 LIMITS = {3158: (15, 'battle title buffer: under 16 bytes (uihooks BATTLE_TITLE)'),
           3181: (15, 'battle title buffer: under 16 bytes (uihooks BATTLE_TITLE)')}
+# Texts joined into one fixed buffer: (first parts, appended part, max bytes, why). The field
+# battle terrain title (0x140302bd0) copies a terrain name (table 0x1424b5ae0, or ui 3189 at a
+# castle) into a 16-byte stack buffer right below the stack cookie and appends " Combat":
+# "Highland Combat" and "Mountain Combat" are 15 bytes, the most it holds with its zero.
+JOINED = [((3182, 3183, 3184, 3185, 383, 3186, 3187, 3188, 3189), 3190, 15,
+           'terrain battle title: 16-byte stack buffer of 0x140302bd0')]
 
 # English that drops a conversion's field width (the Japanese pads to it). 3714 is
 # formatted into a 16-byte stack buffer right below the stack cookie by the status panel
@@ -110,6 +116,15 @@ def errors(exe, tl):
                         % (i, en, fmts(b), fmts(jps[i])))
         if i in LIMITS and len(b) > LIMITS[i][0]:
             errs.append('ui %d %r: %d bytes > %d: %s' % (i, en, len(b), *LIMITS[i]))
+    def size(i):
+        try:
+            return len(text.encode(tl[i])) if i in tl else len(jps[i])
+        except ValueError:
+            return 0                                    # reported above
+    for firsts, tail, most, why in JOINED:
+        for i in firsts:
+            if size(i) + size(tail) > most:
+                errs.append('ui %d + %d: %d bytes > %d: %s' % (i, tail, size(i) + size(tail), most, why))
     return errs
 
 def apply(seg):
