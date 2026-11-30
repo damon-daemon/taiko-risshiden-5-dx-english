@@ -2108,9 +2108,9 @@
 2145	Sune'emon Crucified
 2146	Ship Flag Term
 2147	No ship flag
-2148	1 kan per coin
-2149	5 kan per coin
-2150	10 kan per coin
+2148	1 kan per chip
+2149	5 kan per chip
+2150	10 kan per chip
 2151	Continue
 2152	Roll Dice
 2153	Stop

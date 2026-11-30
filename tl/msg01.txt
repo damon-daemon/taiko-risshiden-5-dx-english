@@ -1861,7 +1861,7 @@ Come again!
 @355.7
 See you, come again
 @356
-Cards are %m each.\nHow many will you buy?
+Chips are %m each.\nHow many will you buy?
 @357
 Will you go on?
 @357.1
