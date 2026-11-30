@@ -566,10 +566,19 @@
 597	navy
 599	Ninja Band Name
 600	band
+602	Family Name
+603	Given Name
+604	Give a family name and a given name of up to 4 characters each. Write the reading in up to 9 kana; voicing marks count as characters.
 605	School Name
 606	school
 608	Name
 609	Reading
+610	Give the shop a name of up to 3 characters. Write the reading in up to 10 kana; voicing marks count as characters.
+611	Give the pirate band a name of up to 3 characters. Write the reading in up to 10 kana; voicing marks count as characters.
+612	Give the ninja band a name of up to 3 characters. Write the reading in up to 10 kana; voicing marks count as characters.
+613	Give the school a name of up to 4 characters. Write the reading in up to 12 kana; voicing marks count as characters.
+614	Give a name of up to 7 characters. Write the reading in up to 17 kana; voicing marks count as characters.
+615	Enter the reading in half-width katakana
 616	Taiko Risshiden V - Error
 617	Not enough memory to run the game.
 618	Not enough work memory to run the game.
@@ -2285,6 +2294,7 @@
 2879	Enemy
 2880	Main
 2881	Relief
+2885	Enter the %s
 3049	Unknown
 3069	Instructor
 3070	Backed Daimyo
@@ -2396,6 +2406,7 @@
 3197	Officer Info
 3198	Family Rd.
 3199	Given Rd.
+3200	Select Change Back OK
 3201	「羽衣石」 Castle
 3202	the name 「戸次鑑連」
 3203	the town of 「温泉津」
@@ -2722,6 +2733,7 @@
 3524	Vibration
 3525	Stereo
 3526	Mono
+3527	1234567
 3528	Controls
 3529	Menu
 3530	%s's base was changed to the superior's base.
@@ -2795,6 +2807,7 @@
 3598	Biography
 3599	Basic Info
 3600	Nature
+3601	Change Value Back OK
 3602	Officers %u/%u
 3603	New
 3604	Install
@@ -2865,6 +2878,7 @@
 3671	Chips: %d
 3672	x%2d
 3673	Assign Workers
+3674	 / %s
 3675	Guild Contest
 3676	%2d%s left
 3677	%5d (+%d)
