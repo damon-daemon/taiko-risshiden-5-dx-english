@@ -170,6 +170,24 @@ item on that line starts at x 223 (SAVE_HOUSE_W).
 ALIGN: labels placed by 0x1406b57f0 in a rect, centred or right-aligned, were positioned
 by byte count times half the cell (15 or 17 px), so English sat left of centre or short
 of the right edge. They now use the width the routine already measured.
+MAN: amounts of 10,000 or more were printed the Japanese way, in units of 10,000 (万) and
+100,000,000 (億): a merchant's Funds read "36万 kan". They are now written as plain digits
+with a comma every three ("360,000 kan"); smaller amounts are unchanged.
+  - %t / %T of the emit-callback printf (0x1406edc60 / 0x1406edf30, both 0x1406edcc0: money
+    in panels, "%t%s" with " kan", and the number fields of messages) wrote value / 10000,
+    a 万 from a per-language table (0x14108e568), then the rest. The stub (MAN_T, after the
+    sign) prints values from 10,000 up itself: digits with commas, padded to the field
+    width as before, half-width also for %T, and leaves through the routine's own end.
+    Below 10,000 the original code runs (its 2-byte digits for %T are kept: the "Until
+    council" panel counts on them, see exepatch NUM_WIDE).
+  - %k / %K of the buffer printf 0x140692080 (value counted in 10,000s; the message
+    variables of types k / K, 0x14041a640 and 0x140417fbf) wrote "N億M万" with the
+    program strings 0x140c7c680 / 0x140c7c684. The stub (MAN_K, after the sign) writes
+    value x 10,000 with commas and goes on with the next format item.
+  A %t amount keeps the digits the Japanese showed, with a comma where 万 stood, so it is
+  never wider than the widest Japanese amount of the same size ("9999万9999" against
+  "99,999,999"); only round amounts grow ("36万" -> "360,000"). A %k amount gains four
+  zeros and its commas.
 """
 import os, sys
 
@@ -1064,6 +1082,116 @@ HEADERS = [
      'mov dword ptr [rbp - 8], edi\nmov dword ptr [rbp - 4], r15d\n'),
 ]
 
+# MAN (see the module notes). %t / %T: at 0x1406EDD44 rsi = the value without its sign,
+# ebx = field width, ebp = characters written (the sign), r13b = full-width digits, rdi =
+# emit callback (ecx = character). The original computes the printed length here
+# (0x1406ECE60) for the padding.
+MAN_T = (0x1406EDD44, '41 0f b6 d5 48 8b ce e8 10 f1 ff ff')  # movzx edx, r13b; mov rcx, rsi; call
+MAN_T_LEN, MAN_T_END = 0x1406ECE60, 0x1406EDE88               # length helper; mov eax, ebp (epilogue)
+MAN_T_STUB = """
+    cmp rsi, 10000
+    jae t_big
+    movzx edx, r13b
+    mov rcx, rsi
+    jmp 0x%(len)x
+t_big:
+    add rsp, 8
+    sub rsp, 0x40
+    lea r12, [rsp + 0x40]
+    mov r15, r12
+    mov rax, rsi
+    mov r10d, 10
+    xor r11d, r11d
+t_digit:
+    cmp r11d, 3
+    jne t_put
+    dec r12
+    mov byte ptr [r12], 0x2c
+    xor r11d, r11d
+t_put:
+    xor edx, edx
+    div r10
+    add dl, 0x30
+    dec r12
+    mov byte ptr [r12], dl
+    inc r11d
+    test rax, rax
+    jnz t_digit
+    mov rsi, r15
+    sub rsi, r12
+    mov r14d, ebx
+    sub r14d, esi
+    mov ebx, r14d
+t_pad:
+    test ebx, ebx
+    jle t_padded
+    mov ecx, 0x20
+    call rdi
+    dec ebx
+    jmp t_pad
+t_padded:
+    add ebp, r14d
+    add ebp, esi
+t_out:
+    movsx ecx, byte ptr [r12]
+    call rdi
+    inc r12
+    cmp r12, r15
+    jb t_out
+    add rsp, 0x40
+    jmp 0x%(end)x
+"""
+# %k / %K: at 0x140692439 r15d = the value without its sign (in 10,000s), rdi + ebx = where
+# the text goes on, ebx = its length so far; 0x14069226C takes the next argument and goes on.
+MAN_K = (0x140692439, 'b8 ad 8b db 68')                         # mov eax, 0x68db8bad (÷ 10000)
+MAN_K_NEXT = 0x14069226C
+MAN_K_STUB = """
+    mov eax, r15d
+    imul rax, rax, 10000
+    mov r8, rax
+    xor ecx, ecx
+    mov r10d, 10
+k_count:
+    xor edx, edx
+    div r10
+    inc ecx
+    test rax, rax
+    jnz k_count
+    lea eax, [rcx - 1]
+    xor edx, edx
+    mov r11d, 3
+    div r11d
+    add eax, ecx
+    movsxd rdx, ebx
+    lea r9, [rdi + rdx]
+    add ebx, eax
+    add r9, rax
+    mov byte ptr [r9], 0
+    mov rax, r8
+    xor r11d, r11d
+k_digit:
+    cmp r11d, 3
+    jne k_put
+    dec r9
+    mov byte ptr [r9], 0x2c
+    xor r11d, r11d
+k_put:
+    xor edx, edx
+    div r10
+    add dl, 0x30
+    dec r9
+    mov byte ptr [r9], dl
+    inc r11d
+    test rax, rax
+    jnz k_digit
+    jmp 0x%(next)x
+"""
+
+def man(seg, ks):
+    _patch(seg, ks, MAN_T[0], MAN_T[1],
+           'call 0x%x' % _stub(seg, ks, MAN_T_STUB % {'len': MAN_T_LEN, 'end': MAN_T_END}))
+    _patch(seg, ks, MAN_K[0], MAN_K[1], 'jmp 0x%x' % _stub(seg, ks, MAN_K_STUB % {'next': MAN_K_NEXT}))
+
 def widths(seg, ks):
     n = 0
     for f, size, count in LABEL_W_FUNCS:
@@ -1187,7 +1315,8 @@ def apply(seg):
     order_unit(seg, ks)
     widths(seg, ks)
     save_header(seg, ks)
+    man(seg, ks)
     return (6 + 11 + len(COLWIDTH) + len(WIDTH_PATCHES) + 3 + len(ALIGN) + len(HEADERS)
             + len(BATTLE_BOX) + 1 + 1 + len(FIT_PRINTF_SITES) + 2
             + 1 + len(GUILD_FMT) + len(GUILD_TEXT) + len(DIPLO_COLS) + 1 + len(JOBLIST_W) + 1
-            + 1 + len(UNIT_ITEMS))
+            + 1 + len(UNIT_ITEMS) + 2)
