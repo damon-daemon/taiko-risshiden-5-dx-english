@@ -100,7 +100,10 @@ ENTRY_BOXES = {27: [(range(181, 1000), WINDOW)],              # tea-party dialog
 # (#326-400) and 5 on the others. The others keep the narrower PS2 width (all fit).
 ENTRY_BOXES.setdefault(23, []).append((range(326, 401), (cells(488 / 15), 6, 0)))   # battle skills
 ENTRY_BOXES[23].append((range(84, 424), (ps2(310, 'small'), 5, 0)))                 # card texts
-ENTRY_BOXES.setdefault(22, []).append((range(0, 458), (ps2(310, 'small'), 5, 0)))   # items
+# Item descriptions (msg22 #0-354, and #355-360 by item kind; Item panel 0x140475fa0): a
+# text box 488 px wide (font 4, 6 px line gap) at (720, 630), height 0, in a frame that
+# ends at y 847, so 6 lines fit. Still wrapped at the narrower PS2 width (all fit).
+ENTRY_BOXES.setdefault(22, []).append((range(0, 458), (ps2(310, 'small'), 6, 0)))   # items
 # Panels not measured: units keep to their Japanese (no line wider than its widest line,
 # no more lines).
 # msg17-20 #0-199 = officer bios: in DX the hero-select panel (seen 2026-11-06, msg19 #117)

@@ -138,6 +138,9 @@ now all the same); Release, the role names and the castle parts did not:
     event job's Site text, cut at 12 bytes in its record, is shown in full (SITE_GET).
     Words the Japanese joins with "%s%s" now have a space: the negotiation title
     ("Attackers' Demands", NEGO_FMT) and the unit setup menu ("Change Troops", UNIT_ITEMS).
+  - Choice menus size themselves to their widest item, but at most 480 px of text; an event
+    choice with a scenario name reaches 505 px ("Accept, make peace with Matsudaira
+    Takechiyo"). The limit is 540 (WIDTH_PATCHES).
 SHRINK: that routine (0x140693ea0) shrank too-wide text by the byte count: font half =
 limit / bytes, as if every byte were half a cell, so English came out at about half the
 size it needed. It now scales the font by limit / measured width (the same result for
@@ -627,6 +630,12 @@ WIDTH_PATCHES = [
     # ran 6 px into the shopkeeper's name at x 73 + 0x3e. The name starts at + 0x46 (143);
     # the popup's other rows keep + 0x3e.
     (0x14046D328, '8d 57 3e', 'lea edx, [rdi + 0x46]'),
+    # Choice menus (builder 0x14066b120, used by the program's menus and by the event choice
+    # op 15 at 0x1402e5b00): the widest item measured at font 4 (30 px), at most 480, + 46
+    # becomes the menu width, centred. Event choices reach 505 px with a scenario name:
+    # "Accept, make peace with \#01FA" (EFF16700) with Matsudaira Takechiyo (498 with
+    # Motoyasu). The cap is 540; menus whose items are all 480 px or narrower are unchanged.
+    (0x14066BD6C, 'b9 e0 01 00 00', 'mov ecx, 540'),
     # Fast Travel: w 120 -> 150, x = w - 0x26 stays 82
     (0x1404B1554, '41 b9 78 00 00 00 45 8b c6 41 8d 51 da', 'mov r9d, 150\nmov r8d, r14d\nlea edx, [r9 - 0x44]'),
     (0x1406E5CEB, '41 b9 78 00 00 00 45 8b c4 41 8d 51 da', 'mov r9d, 150\nmov r8d, r12d\nlea edx, [r9 - 0x44]'),

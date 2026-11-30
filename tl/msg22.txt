@@ -699,31 +699,31 @@ A masterpiece of Kano Sanraku: a screen of emperors' deeds from "Emperors' Mirro
 @349
 A horse offered to a shrine. Chosen for its looks as a gift to the gods, not for being fast.
 @355
-A sword made by {02}{01}g of {01}CZW.
+A sword made by || {02}{01}g of {01}CZW.
 @356
-A spear made by {02}{01}g of {01}CZW.
+A spear made by || {02}{01}g of {01}CZW.
 @357
-A kunai made by {02}{01}g of {01}CZW.
+A kunai made by || {02}{01}g of {01}CZW.
 @358
-A chain-sickle made by {02}{01}g of {01}CZW.
+A chain-sickle made by || {02}{01}g of {01}CZW.
 @359
-A matchlock made by {02}{01}g of {01}CZW.
+A matchlock made by || {02}{01}g of {01}CZW.
 @360
-A bow made by {02}{01}g of {01}CZW.
+A bow made by || {02}{01}g of {01}CZW.
 @361
-A tea caddy by the tea master {02}{01}g of {01}CZW.
+A tea caddy by the tea master || {02}{01}g of {01}CZW.
 @361.1
-A tea kettle by the tea master {02}{01}g of {01}CZW.
+A tea kettle by the tea master || {02}{01}g of {01}CZW.
 @361.2
-A tea bowl by the tea master {02}{01}g of {01}CZW.
+A tea bowl by the tea master || {02}{01}g of {01}CZW.
 @361.3
-A tea jar by the tea master {02}{01}g of {01}CZW.
+A tea jar by the tea master || {02}{01}g of {01}CZW.
 @361.4
-A tea scoop by the tea master {02}{01}g of {01}CZW.
+A tea scoop by the tea master || {02}{01}g of {01}CZW.
 @361.5
-A flower vase by the tea master {02}{01}g of {01}CZW.
+A flower vase by the tea master || {02}{01}g of {01}CZW.
 @361.6
-A censer by the tea master {02}{01}g of {01}CZW.
+A censer by the tea master || {02}{01}g of {01}CZW.
 @362
 Kazusa
 @362.1
