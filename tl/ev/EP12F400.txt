@@ -532,7 +532,7 @@ My lord!\nGrave news!
 @22.2
 Word has come that the Mori army is ready to set out!
 @22.4
-They are expected here after a \101D-day march!
+They are expected here on day \101D of the month!
 @22.5
 Grr, so they've come at last...
 @22.6
