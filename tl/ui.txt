@@ -2117,7 +2117,7 @@
 2163	Place Units
 2164	Keep Fighting
 2165	Quick Battle
-2166	%s%s / %s Army
+2166	%s %s / %s Army
 2167	Enemy Unit %y
 2168	Total Troops
 2169	Firm Guard
@@ -2391,6 +2391,7 @@
 3192	%d turns
 3193	%s Drill Army
 3194	(Retreat)
+3195	%s %s / %s
 3196	Supplies Left
 3197	Officer Info
 3198	Family Rd.
