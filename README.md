@@ -131,9 +131,11 @@ adds the apply / restore scripts and a README.txt. No game data is packaged.
 - Many message boxes keep the Japanese line breaks, so a long English line sometimes
   leaves a short last line on a page of its own.
 - A few event lines still print a count of 1 with a plural ("1 years").
-- The title art, the screenshots inside the mini-game previews, and some Chinese
-  hand names in Oicho-Kabu stay as they are.
-- Name entry still takes Japanese kana.
+- The title art and the screenshots inside the mini-game previews stay as they are.
+- Name entry works as in the Japanese game. Letters typed on a keyboard come out
+  full-width, so names hold only a few of them (4 for each part of a person's name).
+  The reading fields need hiragana typed with a Japanese input method; English letters
+  typed there are not stored correctly.
 
 - The patch for the program (`dinput8.dll`) has not been tested with the Steam release
   yet; testers with the Steam version are welcome.
