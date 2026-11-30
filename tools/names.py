@@ -312,6 +312,13 @@ SITES = [
     # house name (GitHub issue #4: 尼子/毛利); other name escapes come through here too.
     (0x1402D7437, '488bd0488bce', 'test rax, rax\njz ev_tail_null\nmov rcx, rax\ncall en_str\n'
      'ev_tail_null:\nmov rdx, rax\nmov rcx, rsi', 0x1402D743D),
+    # "%s %s" (0x140C12A48) of a house name ([vtbl+0x38]) and a suffix that may be empty,
+    # formatted into the name ring: the castle panel's Allegiance (0x14046B1D0; suffix
+    # Daimyo Seat / Province Seat / Direct Castle or "") and the shop popup's Clan row
+    # (0x14046D040; "Direct" or ""). With no suffix the text is "今川 " (trailing space),
+    # which the set-text hook does not take for a name part, so the house stayed Japanese.
+    (0x14046B3C8, 'ff50384c8bcb', 'call qword ptr [rax + 0x38]\nmov rcx, rax\ncall en_str\nmov r9, rbx', 0x14046B3CE),
+    (0x14046D354, 'ff50384c8bcb', 'call qword ptr [rax + 0x38]\nmov rcx, rax\ncall en_str\nmov r9, rbx', 0x14046D35A),
 ]
 # Text-object set-text core 0x140694510 (obj, flags, text, r9b; ~200 callers, display
 # only), hooked at entry (set_text):

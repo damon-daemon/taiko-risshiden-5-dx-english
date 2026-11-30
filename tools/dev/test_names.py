@@ -20,9 +20,12 @@ def load():
     for s in pe.sections:
         d = s.get_data()
         mu.mem_write(base + s.VirtualAddress, d[:max(s.Misc_VirtualSize, len(d))])
-    tl = [s for s in pe.sections if s.Name.rstrip(b'\0') == b'.tl'][0]
     mu.mem_map(0x10000000, 0x100000)     # stack + scratch
-    return mu, base + tl.VirtualAddress, pe
+    # the hook block (slot 0 = full-name tail) is where the full-name site jumps to
+    at = names.FULL_NAME_TAIL[0]
+    jmp = bytes(mu.mem_read(at, 5))
+    assert jmp[0] == 0xE9, 'full-name site not patched: %s' % jmp.hex()
+    return mu, at + 5 + struct.unpack('<i', jmp[1:])[0], pe
 
 def record(f, g):
     b = lambda s: s.encode('cp932')[:9].ljust(9, b'\0')
@@ -69,6 +72,31 @@ def main():
     mu.mem_write(0x10000000, struct.pack('<QQQ', 0, 0, 0))
     run(mu, code, names.FULL_NAME_NULL, {X.UC_X86_REG_RAX: buf, X.UC_X86_REG_RDI: 0x10000000})
     print('null record ok, rax == buffer:', mu.reg_read(X.UC_X86_REG_RAX) == buf)
+    # house name + suffix ("%s %s"): the castle panel's Allegiance and the shop popup's Clan
+    # row, run from the patched call site through its stub. rax = vtable whose [+0x38]
+    # returns the name; afterwards rax = the name to format (English if known), r9 = rbx.
+    vtbl, getter, name, suffix = 0x10003000, 0x10003100, 0x10003200, 0x10003300
+    mu.mem_write(vtbl + 0x38, struct.pack('<Q', getter))
+    mu.mem_write(getter, b'\x48\xb8' + struct.pack('<Q', name) + b'\xc3')   # mov rax, name; ret
+    mu.mem_write(suffix, b'Direct\0')
+    kept = {X.UC_X86_REG_RBX: suffix, X.UC_X86_REG_RBP: 0xB1B1, X.UC_X86_REG_RSI: 0x5151,
+            X.UC_X86_REG_RDI: 0xD1D1, X.UC_X86_REG_R12: 0xC0C0, X.UC_X86_REG_R13: 0xC1C1,
+            X.UC_X86_REG_R14: 0xE0E0, X.UC_X86_REG_R15: 0xF0F0}
+    bad = 0
+    for at, _, _, ret in names.SITES[-2:]:
+        for jp, want in (('今川', 'Imagawa'), ('島津', 'Shimazu'), ('本願寺', None), ('ほげ', 'ほげ'),
+                         ('Imagawa', 'Imagawa')):
+            mu.mem_write(name, jp.encode('cp932') + b'\0')
+            run(mu, at, ret, {**kept, X.UC_X86_REG_RAX: vtbl, X.UC_X86_REG_RCX: 0x7777})
+            got = cstr(mu, mu.reg_read(X.UC_X86_REG_RAX))
+            ok = (mu.reg_read(X.UC_X86_REG_R9) == suffix
+                  and mu.reg_read(X.UC_X86_REG_RSP) == 0x10080000
+                  and all(mu.reg_read(r) == v for r, v in kept.items())
+                  and (got == want if want else got.isascii()))
+            bad += not ok
+            print('%-4s %X %s -> %r' % ('ok' if ok else 'BAD', at, jp, got))
+    print('house name sites: %d failed' % bad)
+    return bad
 
 if __name__ == '__main__':
-    main()
+    sys.exit(1 if main() else 0)
