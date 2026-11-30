@@ -130,6 +130,14 @@ now all the same); Release, the role names and the castle parts did not:
     it) moves 20 px right; the map base tooltip is 16 px wider (Direct after the longest
     holder names); a Merchant House's "%s Diplomacy" list gives Relation 22 px of
     Go-between's width (Backed Daimyo ran 26 px past it). See WIDTH_PATCHES, DIPLO_COLS.
+  - Strings passed to list builders or formatted into buffers (traced by hand, 90 of them):
+    the map region and sea tooltips are wider (a long ruler's crest ran into "Leading
+    Daimyo" / "Ruling Power"), and the shop popup's shopkeeper name starts 8 px later. A
+    Deliver job's long item name: the current-job Results row shrinks such a text to fit
+    (RESULTS_TEXT), and the merchant job list gives Details 96 px of Job (JOBLIST_W). The
+    event job's Site text, cut at 12 bytes in its record, is shown in full (SITE_GET).
+    Words the Japanese joins with "%s%s" now have a space: the negotiation title
+    ("Attackers' Demands", NEGO_FMT) and the unit setup menu ("Change Troops", UNIT_ITEMS).
 SHRINK: that routine (0x140693ea0) shrank too-wide text by the byte count: font half =
 limit / bytes, as if every byte were half a cell, so English came out at about half the
 size it needed. It now scales the font by limit / measured width (the same result for
@@ -606,6 +614,19 @@ WIDTH_PATCHES = [
     # font 24. "Direct" left 203 px: Hatakeyama Yoshitsugu (205) and Yoshitsuna (204) touched
     # it as holders of a castle they do not live in. Balloon w 328 -> 344: 219 px.
     (0x1404A91F1, '41 b9 48 01 00 00', 'mov r9d, 344'),
+    # Map region and sea tooltips (same balloon, clamped placement r8d = 1): a right-hand
+    # cell with a power gets its 32 px crest 35 px left of the text, which is right-aligned
+    # to w - 36. "Leading Daimyo" (ui 1478, 132 px at font 24) left room for names up to
+    # 89 px (Hatakeyama 103): region balloons (0x140484e80, 0x140482cc4) 328 -> 360, names up
+    # to 121 (the widest family name is 118). "Ruling Power" (ui 1476, 109 px) left 112
+    # (pirate bands up to Tosa-Minato navy, 154): sea balloon (0x140484b90) 328 -> 376, 160.
+    (0x140484FC0, '41 b9 48 01 00 00', 'mov r9d, 360'),
+    (0x140482E0C, '41 b9 48 01 00 00', 'mov r9d, 360'),
+    (0x140484D9D, '41 b9 48 01 00 00', 'mov r9d, 376'),
+    # Shop popup 0x14046d040 (panel font 14, ASCII 8): "Shopkeeper" (ui 2772, 68 px from x 73)
+    # ran 6 px into the shopkeeper's name at x 73 + 0x3e. The name starts at + 0x46 (143);
+    # the popup's other rows keep + 0x3e.
+    (0x14046D328, '8d 57 3e', 'lea edx, [rdi + 0x46]'),
     # Fast Travel: w 120 -> 150, x = w - 0x26 stays 82
     (0x1404B1554, '41 b9 78 00 00 00 45 8b c6 41 8d 51 da', 'mov r9d, 150\nmov r8d, r14d\nlea edx, [r9 - 0x44]'),
     (0x1406E5CEB, '41 b9 78 00 00 00 45 8b c4 41 8d 51 da', 'mov r9d, 150\nmov r8d, r12d\nlea edx, [r9 - 0x44]'),
@@ -733,6 +754,124 @@ CHIPS_W = (0x14050C7A8, 'c7 83 28 02 00 00 66 00 00 00', 'mov dword ptr [rbx + 0
 # Relation, into the go-between name. Relation 166, Go-between 269: the total stays 925 (the
 # list's width check 0x1406bede4), the widest person name (258 px + 10) still fits.
 DIPLO_COLS = [(0x1410686F0, 144, 166), (0x141068710, 291, 269)]
+# Current-job panel 0x140479750, Results row (0x14047a7a0: rect_text at 0x14047aae1, font 5 =
+# 34 px, left at x 821; the row plate ends at 1353): "Handed over %s safely" (ui 1446) with a
+# Deliver job's item reaches 617 px ("White Chrysanthemums Screen"); 7 of the 52 items the
+# job generator 0x140629e50 can pick ran past the plate and the window. The stub measures the
+# text (0x14002b62f: text, full, half) and draws it at font 4 (30 px), or 3 (24), only when it
+# is wider than RESULTS_MAXW.
+RESULTS_TEXT = (0x14047AAE1, 'e8 0f af ba ff')
+RESULTS_MAXW = 1353 - 821 - 4
+FIT_RECT_STUB = """
+push rcx
+push rdx
+push r8
+push r9
+sub rsp, 0x28
+mov rcx, rdx
+mov edx, 34
+mov r8d, 17
+xor r9d, r9d
+call 0x14002b62f
+cmp eax, {maxw}
+jbe fr_keep
+mov dword ptr [rsp + 0x70], 4
+mov rcx, qword ptr [rsp + 0x38]
+mov edx, 30
+mov r8d, 15
+xor r9d, r9d
+call 0x14002b62f
+cmp eax, {maxw}
+jbe fr_keep
+mov dword ptr [rsp + 0x70], 3
+fr_keep:
+add rsp, 0x28
+pop r9
+pop r8
+pop rdx
+pop rcx
+jmp 0x1400259f5
+"""
+# Merchant "Choose Job" list (dialog 0x140655a50, cells 0x140656190; column widths copied at
+# first use by 0x140658c70 from layout 0x1425bc2f0): Job 236, Reward 144, Details 563, Budget
+# 142. A Deliver job's "To Lord %s: %s x%u" (ui 1377, 30 px at cell x + 10) reaches 718 px and
+# ran into the Budget cell's "---" and past the list. 96 px move from Job (the widest job,
+# "Ship Goods", is 120 px + 10) to Details: the worst case ends 8 px before "---". The other
+# job list (0x1406589e0) copies its widths from another table and is unchanged.
+JOBLIST_W = [(0x140658D06, 0x142599B60, -96), (0x140658D7B, 0x142599BA0, +96)]
+JOBLIST_W_STUB = """
+here:
+add ecx, {delta}
+lea rax, [rip + here]
+add rax, {rel}
+mov dword ptr [rax], ecx
+ret
+"""
+# Event job record (game + 0x14e20; written by 0x1402e01c0 / 0x1402e0300, read only through the
+# getter 0x1402e1c40): the Site text (+0x19) is copied with a 12-byte limit (13-byte field,
+# Results follows at +0x26). Longer English was cut: the default ui 1491 "Nothing special"
+# (shown in the Sunomata castle job) and five person names set by event scripts (Takenaka
+# Hanbee, Ando Morinari, Inaba Ittetsu, Ujiie Bokuzen, Torii Suneemon). The getter now returns
+# the full text when the field holds exactly the first 12 bytes of ui 1491 or of an English
+# full name longer than 12 bytes whose first 12 bytes no other name shares (SITE_TABLE). The
+# record itself, and so the save files, are unchanged.
+SITE_GET = (0x1402E1C8A, '48 8d 47 19 48 8b 5c 24 30')
+# Words joined with the pooled "%s%s" (0x140B4D044), as the Japanese does, read glued in English.
+# Negotiation panel title (0x140297c50): side (ui 100 Attackers / 99 Defenders) + ui 1783
+# Demands / 1784 Offers -> "%s' %s" (a new string): "Attackers' Demands".
+NEGO_FMT = (0x140297CA2, '48 8d 15 9b 53 8b 00')
+# Unit setup choice menu (0x1402928a0, two copies of three items): ui 101 Troops / 102 Type +
+# 1333 Change, ui 119 Skill + 588 Confirm ("TroopsChange") -> "%s %s" (0x140C12A48) with the two
+# words swapped: "Change Troops", "Change Type", "Confirm Skill" (兵数変更, 兵種変更, 特技確認).
+# Each item is 'mov r9, [second]; lea rdx, [fmt]; mov r8, [first]': the two loads swap
+# registers (ModRM 0x0d <-> 0x05, each keeps its own address), the lea gets the new format.
+SPACED_FMT = 0x140C12A48
+UNIT_ITEMS = [0x1402929C8, 0x1402929E9, 0x140292A0E, 0x140292B20, 0x140292B41, 0x140292B66]
+SITE_STUB = """
+here:
+mov rbx, qword ptr [rsp + 0x38]
+lea rax, [rdi + 0x19]
+cmp byte ptr [rax + 12], 0
+jne st_done
+lea r8, [rip + here]
+add r8, {rel}
+mov r9d, {count}
+mov r10, r8
+st_loop:
+mov rdx, qword ptr [rax]
+cmp rdx, qword ptr [r10]
+jne st_next
+mov edx, dword ptr [rax + 8]
+cmp edx, dword ptr [r10 + 8]
+jne st_next
+movsxd rdx, dword ptr [r10 + 12]
+lea rax, [r8 + rdx]
+ret
+st_next:
+add r10, 16
+dec r9d
+jnz st_loop
+st_done:
+ret
+"""
+
+def site_table():
+    """(entries, table bytes): 12-byte prefix + int32 offset of the full text, then the texts"""
+    import collections, names, text, ui
+    full = set()
+    for r in names.load_tl().values():
+        for k in ['en'] + [k for k in r if k[:1] == 's' and k[1:].isdigit()]:
+            full.add(' '.join(p for p in r[k] if p).encode('ascii'))
+    full.add(text.encode(ui.load_tl()[1491]))
+    by = collections.defaultdict(set)
+    for b in full:
+        if len(b) > 12: by[b[:12]].add(b)
+    keep = sorted((p, v.pop()) for p, v in by.items() if len(v) == 1)
+    head, pool = b'', b''
+    for p, b in keep:
+        head += p + (16 * len(keep) + len(pool)).to_bytes(4, 'little')
+        pool += b + b'\0'
+    return len(keep), head + pool
 FIT_PRINTF_SITES = [(0x14050CD9B, 'e8 98 b4 af ff'), (0x14050D0CF, 'e8 64 b1 af ff'),
                     (0x14050D7FE, 'e8 35 aa af ff'), (0x14050E147, 'e8 ec a0 af ff'),
                     (0x140510EE0, 'e8 53 73 af ff'), (0x140511170, 'e8 c3 70 af ff'),
@@ -956,6 +1095,32 @@ def widths(seg, ks):
         _patch(seg, ks, at, GUILD_FMT_OLD[at], 'call 0x%x' % gs)
     for at, old in GUILD_TEXT:
         _patch(seg, ks, at, old, 'mov r8, rdi')
+    _patch(seg, ks, RESULTS_TEXT[0], RESULTS_TEXT[1],
+           'call 0x%x' % _stub(seg, ks, FIT_RECT_STUB.format(maxw=RESULTS_MAXW)))
+    for at, dst, delta in JOBLIST_W:
+        o = seg.va2off(at)
+        old = bytes(seg.exe[o:o + 6])
+        assert old[:2] == b'\x89\x0d' and at + 6 + int.from_bytes(old[2:], 'little', signed=True) == dst, hex(at)
+        va = seg.add(b'', align=16, share=False)
+        assert _stub(seg, ks, JOBLIST_W_STUB.format(delta=delta, rel=dst - va)) == va
+        _patch(seg, ks, at, old.hex(), 'call 0x%x' % va)
+    count, table = site_table()
+    tv = seg.add(table, align=16, share=False)
+    va = seg.add(b'', align=16, share=False)
+    assert _stub(seg, ks, SITE_STUB.format(rel=tv - va, count=count)) == va
+    _patch(seg, ks, SITE_GET[0], SITE_GET[1], 'call 0x%x' % va)
+    fv = seg.add(b"%s' %s\0", share=False)
+    _patch(seg, ks, NEGO_FMT[0], NEGO_FMT[1], 'lea rdx, [rip + 0x%x]' % (fv - (NEGO_FMT[0] + 7)))
+    o = seg.va2off(SPACED_FMT)
+    assert bytes(seg.exe[o:o + 6]) == b'%s %s\0'
+    for at in UNIT_ITEMS:
+        o = seg.va2off(at)
+        b = bytes(seg.exe[o:o + 21])
+        assert b[:3] == bytes.fromhex('4c 8b 0d') and b[7:10] == bytes.fromhex('48 8d 15') and b[14:17] == bytes.fromhex('4c 8b 05'), hex(at)
+        assert at + 14 + int.from_bytes(b[10:14], 'little', signed=True) == 0x140B4D044, hex(at)
+        seg.exe[o + 2] = 0x05
+        seg.exe[o + 16] = 0x0D
+        _patch(seg, ks, at + 7, b[7:14].hex(), 'lea rdx, [rip + 0x%x]' % (SPACED_FMT - (at + 14)))
     return n
 
 def _stub(seg, ks, src):
@@ -1015,4 +1180,5 @@ def apply(seg):
     save_header(seg, ks)
     return (6 + 11 + len(COLWIDTH) + len(WIDTH_PATCHES) + 3 + len(ALIGN) + len(HEADERS)
             + len(BATTLE_BOX) + 1 + 1 + len(FIT_PRINTF_SITES) + 2
-            + 1 + len(GUILD_FMT) + len(GUILD_TEXT) + len(DIPLO_COLS))
+            + 1 + len(GUILD_FMT) + len(GUILD_TEXT) + len(DIPLO_COLS) + 1 + len(JOBLIST_W) + 1
+            + 1 + len(UNIT_ITEMS))
