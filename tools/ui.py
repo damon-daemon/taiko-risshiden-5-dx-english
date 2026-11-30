@@ -45,6 +45,11 @@ JOINED = [((3182, 3183, 3184, 3185, 383, 3186, 3187, 3188, 3189), 3190, 15,
 # at most 15 bytes for a count under 10,000,000.
 NO_WIDTH = {3714}
 
+# At start-up every string is copied (strcpy 0x140015393, from 0x140184a60) into its own
+# heap block, which a static initializer allocates with 150 bytes (mov ecx, 0x96; call
+# 0x140026986), and the game reads the copy. A longer string would overrun its block.
+COPY_BLOCK = 150
+
 # Kept Japanese on purpose: 506 "：" (the save/load screen crashes with ":", the code
 # apparently searches other text for this exact separator).
 KEEP = {506}
@@ -114,6 +119,9 @@ def errors(exe, tl):
         if unpadded(fmts(b)) != unpadded(jf):
             errs.append('ui %d %r: conversions %s, Japanese has %s'
                         % (i, en, fmts(b), fmts(jps[i])))
+        if len(b) >= COPY_BLOCK:
+            errs.append('ui %d %r: %d bytes, the start-up copy holds %d with its zero'
+                        % (i, en, len(b), COPY_BLOCK - 1))
         if i in LIMITS and len(b) > LIMITS[i][0]:
             errs.append('ui %d %r: %d bytes > %d: %s' % (i, en, len(b), *LIMITS[i]))
     def size(i):
