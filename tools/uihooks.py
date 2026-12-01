@@ -98,6 +98,8 @@ now all the same); Release, the role names and the castle parts did not:
   - Base info panel (0x14046fc30, values by 0x14046c1c7): "Backed Daimyo" (179 px, label x
     583) ran 21 px into the backing house's name at 741. Both value columns move 24 px
     right (741 -> 765, 1155 -> 1179); a 204 px value slot then ends 2 px inside its bar.
+    The village info panel (0x140470210, e.g. a ninja village on the reinforcement map) has
+    the same layout with labels at x 575: its value columns move 733 -> 757, 1147 -> 1171.
   - Card detail scenario rows (0x140463290): year at +0x28, scenario name at +0xa5, holder
     at +0x140. "Rising Dragon" (167 px) had 155. The name now starts at +0x95 (the year,
     60 px, ends at +0x64); the holder column stays at +0x140.
@@ -697,6 +699,18 @@ WIDTH_PATCHES = [
     (0x14011DE2E, '44 8d 42 22', 'lea r8d, [rdx + 0xa]'),
 ] + [(a, 'ba 83 04 00 00', 'mov edx, 1179') for a in (
     0x14011DE64, 0x14011DEA6, 0x14011DEF0, 0x14011DF3A, 0x14011DF84)] + [
+    # Village info panel (0x140470210; value rects 0x1425bf8c0-0x1425bf9a0 set at start-up by
+    # 0x14011d0d0), the same layout as the Base info panel with labels at x 575: "Backed
+    # Daimyo" (ui 3070, 179 px) ran 21 px into the backing house's name at 733. Both value
+    # columns move 24 px right (733 -> 757, 1147 -> 1171); a 204 px value slot then ends 2 px
+    # inside its bar (963, 1377).
+] + [(a, 'ba dd 02 00 00', 'mov edx, 757') for a in (
+    0x14011D481, 0x14011D5F1, 0x14011D637, 0x14011D687)] + [
+    (0x14011D60B, '44 8d 42 9c', 'lea r8d, [rdx - 0x7c]'),     # y = x + d: d - 24 keeps y
+    (0x14011D651, '44 8d 42 d6', 'lea r8d, [rdx - 0x42]'),
+    (0x14011D699, '44 8d 42 10', 'lea r8d, [rdx - 8]'),
+] + [(a, 'ba 7b 04 00 00', 'mov edx, 1171') for a in (
+    0x14011D4CB, 0x14011D515, 0x14011D55F, 0x14011D5A9)] + [
     # Card detail scenario rows (0x140463290): name x +0xa5 -> +0x95, next column stays +0x140
     (0x1404641B0, '41 8d b6 a5 00 00 00', 'lea esi, [r14 + 0x95]'),
     (0x14046425C, '8d be 9b 00 00 00', 'lea edi, [rsi + 0xab]'),

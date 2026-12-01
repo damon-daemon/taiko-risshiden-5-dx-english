@@ -1149,13 +1149,13 @@ Spending mission funds\nfor your own gain...\nAs punishment, all your property i
 @198.1
 Spending mission funds for your own\ngain, what is the meaning of this?!\nAs punishment, all your property is confiscated.
 @199
-{01}C3{00}, what were you doing?!\nThe deadline for {02}yd is long past!
+{01}C3{00}, what were you doing?!\nThe {02}yd is long past!
 @199.1
-Too late!\n{01}C3{00}, what were you doing?!\nThe deadline for {02}yd is long past!
+Too late!\n{01}C3{00}, what were you doing?!\nThe {02}yd is long past!
 @200
-{01}C3{00}, what were you doing?!\nThe deadline for {02}yd is long past!
+{01}C3{00}, what were you doing?!\nThe {02}yd is long past!
 @200.1
-You're late, {01}C3{00}!\nThe deadline for {02}yd is long past!
+You're late, {01}C3{00}!\nThe {02}yd is long past!
 @201
 On a battlefield, I would have\nyou executed on the spot!\nBe careful from now on!
 @201.1

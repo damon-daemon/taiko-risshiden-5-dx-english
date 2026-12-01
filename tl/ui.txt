@@ -727,8 +727,8 @@
 761	You already have enough aides
 762	A rear vassal can't ask for aides
 763	Mine cap
-764	Council
-765	Report
+764	council date
+765	reporting deadline
 766	Unite
 767	Defend
 768	Become Instructor
