@@ -15,7 +15,7 @@ DX was translated for this project.
 > proofread by a fluent Japanese speaker. Expect occasional mistranslations, awkward
 > phrasing and inconsistent terms. Corrections are welcome.
 
-> **This is a work in progress. The current release (v0.1.6) is a pre-release for
+> **This is a work in progress. The current release (v0.1.7) is a pre-release for
 > testing.** All of the game's text is in
 > English and the main screens of the first scenario have been played through, but
 > much of the game (most events, battles, the other scenarios) has not been seen yet.
@@ -60,7 +60,7 @@ overseas campaign"), the English follows DX.
 ## Playing it
 
 Download the zip from [Releases](https://github.com/damon-daemon/taiko-risshiden-5-dx-english/releases)
-(v0.1.6 is a pre-release: see Known issues) and follow its `README.txt`. It holds:
+(v0.1.7 is a pre-release: see Known issues) and follow its `README.txt`. It holds:
 
 - an xdelta patch for each changed data file (text, event scripts, font, textures),
   applied by `apply.bat` (Windows) or `apply.sh` (Linux / Steam Deck), which first keep
@@ -133,8 +133,8 @@ adds the apply / restore scripts and a README.txt. No game data is packaged.
 - The title art and the screenshots inside the mini-game previews stay as they are.
 - Name entry works as in the Japanese game. Letters typed on a keyboard come out
   full-width, so names hold only a few of them (4 for each part of a person's name).
-  The reading fields need hiragana typed with a Japanese input method; English letters
-  typed there are not stored correctly.
+  The reading fields take hiragana typed with a Japanese input method; English letters
+  typed there are accepted too (readings are not shown in English).
 
 - The patch for the program (`dinput8.dll`) has not been tested with the Steam release
   yet; testers with the Steam version are welcome.
