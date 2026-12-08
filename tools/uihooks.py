@@ -1000,41 +1000,22 @@ ret
 # shop, band, school, new officers) accepts a reading only when every character is hiragana
 # (0x140008959), else it shows ui 3758 "Enter it in hiragana" and stays in the field. Without
 # a Japanese input method nothing else can be typed, and the dialog has no cancel: a softlock.
-# A reading that holds any single-byte ASCII character is now emptied in place and accepted
-# (the caller 0x1406724d0 reads the reading back from this same buffer, [[obj+0x30]+0x30]).
-# An empty reading was already accepted (the check loop does not run), and English mode shows
-# no readings. Hiragana and half-width kana go through the original check as before.
-READING_SITE = (0x140678568, '0f b6 07 48 8b df 84 c0 74 3a')
+# Fix: the error path itself (0x14067861a, reached only for a rejected reading) now replaces the
+# reading in place with the hiragana placeholder なし ("none") and accepts it (the caller
+# 0x1406724d0 reads the reading back from this same buffer, [[obj+0x30]+0x30]). Not emptied: on
+# Done the caller refuses an empty reading ("A name is blank"), which only moved the softlock
+# (seen in game 2026-12-07). The game turns typed Latin letters into full-width SJIS (ｋｕｒｏ), so
+# an ASCII-only test did not catch them either. Any reading the check would refuse (Latin,
+# katakana, kanji) becomes なし; hiragana passes the check as before and never gets here. The
+# set-text hook blanks hiragana-only texts, so the placeholder is not shown in English mode.
+READING_FAIL = (0x14067861A, '4c 8b 45 20 ba fc ff ff ff')
 READING_ACCEPT = 0x1406786E4
-READING_CHECK = 0x1406785AC
-READING_LOOP = 0x140678572
 READING_STUB = """
-mov rbx, rdi
-scan:
-movzx eax, byte ptr [rbx]
-test al, al
-je orig
-cmp al, 0x80
-jb ascii
-inc rbx
-cmp al, 0xa0
-jb lead
-cmp al, 0xe0
-jb scan
-lead:
-cmp byte ptr [rbx], 0
-je orig
-inc rbx
-jmp scan
-ascii:
-mov byte ptr [rdi], 0
+mov rax, qword ptr [rbp + 0x30]
+mov rax, qword ptr [rax + 0x30]
+mov dword ptr [rax], 0xB582C882
+mov byte ptr [rax + 4], 0
 jmp {accept}
-orig:
-movzx eax, byte ptr [rdi]
-mov rbx, rdi
-test al, al
-je {check}
-jmp {loop}
 """
 # Siege orders ward name: the aligned printf at 0x140267ca4 gets limit 136 (was r14 = 0)
 WARD_MAXW = (0x140267C9C, '4c 89 74 24 20')
@@ -1278,9 +1259,8 @@ def widths(seg, ks):
     _patch(seg, ks, HOME_TEXT[0], HOME_TEXT[1], 'call 0x%x' % _stub(seg, ks, HOME_TEXT_STUB))
     _patch(seg, ks, WARD_MAXW[0], WARD_MAXW[1], 'call 0x%x' % _stub(seg, ks, WARD_MAXW_STUB))
     _patch(seg, ks, WORKER_NAME[0], WORKER_NAME[1], 'call 0x%x' % _stub(seg, ks, WORKER_NAME_STUB))
-    rs = _stub(seg, ks, READING_STUB.format(accept=hex(READING_ACCEPT), check=hex(READING_CHECK),
-                                            loop=hex(READING_LOOP)))
-    _patch(seg, ks, READING_SITE[0], READING_SITE[1], 'jmp 0x%x' % rs)
+    rs = _stub(seg, ks, READING_STUB.format(accept=hex(READING_ACCEPT)))
+    _patch(seg, ks, READING_FAIL[0], READING_FAIL[1], 'jmp 0x%x' % rs)
     import names
     va = seg.add(b'', align=16, share=False)
     gs = _stub(seg, ks, GUILD_FMT_STUB.format(ring_rel=names.RING - va))
