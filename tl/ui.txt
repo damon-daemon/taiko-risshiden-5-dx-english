@@ -2916,9 +2916,9 @@
 3709	From
 3710	Seat
 3711	%8d men
-3712	%8d horses
+3712	%8d head
 3713	%8d guns
-3714	%d cannons
+3714	%d cannon
 3715	%6d ships
 3716	Capital
 3717	Mission Results

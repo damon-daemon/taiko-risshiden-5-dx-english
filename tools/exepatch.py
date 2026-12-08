@@ -314,7 +314,12 @@ MONEY_WIDE = (0x1406EE016, '45 0f b6 e9', '45 31 ed 90')     # movzx r13d, r9b -
 # writer 0x1406ECCA0 (cl = full-width, recursive). Only the printer's flag is forced to 0:
 # forcing the writer's own flag (0x1406ECCBA movzx ebp, cl -> xor) breaks the "Until
 # council" panel ("1 days" -> "1": its layout counts on a 2-byte digit).
-NUM_WIDE = [(0x1406ECE81, '44 0f b6 ea', '45 31 ed 90')]     # movzx r13d, dl -> xor r13d, r13d
+NUM_WIDE = [(0x1406ECE81, '44 0f b6 ea', '45 31 ed 90'),    # movzx r13d, dl -> xor r13d, r13d
+# printf %y (0x1406EE500 with the flag byte 0x1425E3B40 set; %w comes here with it clear and
+# always prints full-width): a value under 10 went to the full-width printer 0x1406EE580, 10 and
+# over to the ASCII printer 0x1406ED430 ("Value ３, Bowl done", tea ware, 2026-12-07). The
+# under-10 branch is removed, so %y always prints ASCII; %w is left as it is.
+            (0x1406EE547, '76 37', '90 90')]                      # jbe full-width -> nop
 MONEY_VA, MONEY_END = 0x1406EE133, 0x1406EE19C
 MONEY_HEAD = '83 c5 02 e8 31 de 93 ff'
 MONEY_ASM = """

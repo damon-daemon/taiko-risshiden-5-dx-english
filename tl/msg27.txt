@@ -971,7 +971,7 @@ Choose the craftsman to commission.
 @173
 Enter the cost of making it.\nAt least {02}o{C8} is needed.
 @174
-{02}{7B}d makes {02}yd's {02}zd: 100 kan, 30 days. All right?
+Have {02}{7B}d make the {02}yd {02}zd for 100 kan?\nIt will take 30 days. All right?
 @175
 Stopped. The {02}yd\nbeing made was lost.
 @176
@@ -979,7 +979,7 @@ If you stop making it, the {02}yd\nnow being made will be lost.\nReally stop?
 @177
 {01}C*j{01}C+j{02}yd done. Price {02}q{C8}
 @178
-Val {02}od,
+Value {02}od,{20}
 @179
 Charm+{02}pd,\n
 @180
