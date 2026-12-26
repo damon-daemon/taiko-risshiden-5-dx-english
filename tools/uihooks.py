@@ -725,6 +725,18 @@ mov qword ptr [rsp + 0x28], rax
 xor eax, eax
 ret
 """
+# Button text (class with vtable + 0x38 -> 0x140667450; draw 0x140666c87): a text that fits is a
+# label object kept at [btn+0xb0], a wider one a scrolling sprite that leaves +0xb0 alone. With
+# the flag [btn+0xbc] clear, a redraw frees the old label with its canvas but kept the pointer.
+# The world map's Log and similar menus draw each button twice while building it (font 0, then
+# font 4: [btn+0xb8] 1 -> 0) and then set the flag: a name that fits only in the first font
+# ("Yamato-Koriyama Castle") left a dead pointer, freed again by the next redraw = crash on opening the
+# Log tab (issue #9). A button whose text was wide with the flag set would free NULL. Now +0xb0
+# is always cleared, and freed only if the flag is set and it is not NULL.
+BUTTON_LABEL = (0x140666CAD, '44 38 a7 bc 00 00 00 74 13 48 8b 8f b0 00 00 00 e8 30 5b 9a ff'
+                ' 4c 89 a7 b0 00 00 00',
+                'xor ecx, ecx\nxchg rcx, qword ptr [rdi + 0xb0]\njrcxz 0x140666cc9\n'
+                'cmp byte ptr [rdi + 0xbc], r12b\nje 0x140666cc9\ncall 0x14000c7f2')
 # SHRINK: in 0x140693ea0, edi = measured width > ebp = limit, rsi = text box, r13d = y
 # (stored to [rsi + 0x2a] at 0x1406941ae); the old byte-count block runs to 0x140694173
 # with edi = the new width
@@ -1241,6 +1253,7 @@ def widths(seg, ks):
         _patch(seg, ks, at, old, src)
     _patch(seg, ks, ROLE_MAXW[0], ROLE_MAXW[1], 'call 0x%x' % _stub(seg, ks, ROLE_MAXW_STUB))
     _patch(seg, ks, SHRINK_AT, SHRINK_OLD, 'jmp 0x%x' % _stub(seg, ks, SHRINK_STUB))
+    _patch(seg, ks, *BUTTON_LABEL)
     for at, old in ALIGN:
         _patch(seg, ks, at, old, 'mov eax, dword ptr [rsp + 0x80]\nmov ecx, dword ptr [rbx + 8]')
     hs = _stub(seg, ks, HEADER_STUB)
@@ -1353,7 +1366,7 @@ def apply(seg):
     widths(seg, ks)
     save_header(seg, ks)
     man(seg, ks)
-    return (6 + 11 + len(COLWIDTH) + len(WIDTH_PATCHES) + 3 + len(ALIGN) + len(HEADERS)
+    return (7 + 11 + len(COLWIDTH) + len(WIDTH_PATCHES) + 3 + len(ALIGN) + len(HEADERS)
             + len(BATTLE_BOX) + 1 + 1 + len(FIT_PRINTF_SITES) + 2
             + 1 + len(GUILD_FMT) + len(GUILD_TEXT) + len(DIPLO_COLS) + 1 + len(JOBLIST_W) + 1
             + 1 + len(UNIT_ITEMS) + 2)
